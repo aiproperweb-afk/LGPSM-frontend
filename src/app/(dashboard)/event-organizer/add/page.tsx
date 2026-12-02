@@ -87,8 +87,11 @@ export default function AddEventOrganizerPage() {
     }
 
     setIsSuccess(true);
+    // Add Event sends the administrator here to make an organizer, and takes them back (only a path inside this app is followed)
+    const back = new URLSearchParams(window.location.search).get('next');
+    const next = back && /^\/(?!\/)[\w\-/]*$/.test(back) ? back : '/event-organizer';
     setTimeout(() => {
-      router.push('/event-organizer');
+      router.push(next);
     }, 1000);
   };
 

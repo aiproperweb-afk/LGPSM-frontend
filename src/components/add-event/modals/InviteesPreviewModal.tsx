@@ -25,15 +25,22 @@ export default function InviteesPreviewModal({ title = "Invitees List Preview", 
   const [list, setList] = useState<InviteeSheetRow[]>(rows);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<InviteeSheetRow | null>(null);
+  // "Rows with a problem": only the rows the import would skip, so they can be found in a long list and put right one by one
+  const [problemsOnly, setProblemsOnly] = useState(false);
   const editable = !!onSave;
 
   const term = search.trim().toLowerCase();
-  const visible = term
-    ? list.filter((r) => [r.name, r.email, r.phone, r.company].some((v) => v.toLowerCase().includes(term)))
-    : list;
   const issues = sheetIssues(list);
   const invalidCount = issues.invalid.size;
   const repeatedCount = issues.repeated.size;
+  const problemCount = list.filter((r) => issues.invalid.has(r.id) || issues.repeated.has(r.id)).length;
+  // with no problem left the list shows every row again, whatever the switch says
+  const onlyProblems = problemsOnly && problemCount > 0;
+  const visible = list.filter(
+    (r) =>
+      (!onlyProblems || issues.invalid.has(r.id) || issues.repeated.has(r.id)) &&
+      (!term || [r.name, r.email, r.phone, r.company].some((v) => v.toLowerCase().includes(term)))
+  );
 
   const commitEdit = () => {
     if (!editing) return;
@@ -76,6 +83,13 @@ export default function InviteesPreviewModal({ title = "Invitees List Preview", 
               {editable && "Guests who are already on this event are checked in the next step."}
             </p>
           )}
+          {problemCount > 0 && (
+            <div className="flex items-center gap-2" role="group" aria-label="Which rows to show">
+              {([[false, `All rows (${list.length})`], [true, `Rows with a problem (${problemCount})`]] as const).map(([only, label]) => (
+                <button key={String(only)} type="button" aria-pressed={onlyProblems === only} onClick={() => setProblemsOnly(only)} className={`px-3 py-1.5 rounded-full text-xs font-medium border cursor-pointer ${onlyProblems === only ? (only ? "bg-amber-100 border-amber-400 text-amber-900" : "bg-[#EAF1FF] border-[#1F65FF] text-[#1F65FF]") : "bg-white border-[#E0E0E0] text-[#4B4F52] hover:bg-gray-50"}`}>{label}</button>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="flex-1 overflow-auto px-6 py-3 min-h-[200px]">
@@ -85,7 +99,7 @@ export default function InviteesPreviewModal({ title = "Invitees List Preview", 
             <table className="w-full text-left text-sm min-w-[560px]">
               <thead className="text-[#6B6B6B] border-b border-[#D3D3D3]">
                 <tr>
-                  <th className="py-2.5 pr-3 font-medium w-12">#</th>
+                  <th className="py-2.5 pr-3 pl-2 font-medium w-12">#</th>
                   <th className="py-2.5 pr-3 font-medium">Name</th>
                   <th className="py-2.5 pr-3 font-medium">Email</th>
                   <th className="py-2.5 pr-3 font-medium">Mobile Number</th>
@@ -101,8 +115,8 @@ export default function InviteesPreviewModal({ title = "Invitees List Preview", 
                   const problem = issues.invalid.get(row.id) || issues.repeated.get(row.id) || null;
                   const isEditing = editing?.id === row.id;
                   return (
-                    <tr key={row.id} className={problem ? "bg-amber-50/60" : undefined}>
-                      <td className="py-2.5 pr-3 text-[#6B6B6B]">{row.id}</td>
+                    <tr key={row.id} className={problem ? "bg-amber-50 shadow-[inset_4px_0_0_#D97706]" : undefined}>
+                      <td className="py-2.5 pr-3 pl-2 text-[#6B6B6B]">{row.id}</td>
                       {isEditing ? (
                         <>
                           <td className="py-2 pr-2"><input aria-label="Name" className={inputClass} value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></td>
@@ -121,7 +135,7 @@ export default function InviteesPreviewModal({ title = "Invitees List Preview", 
                         <>
                           <td className="py-2.5 pr-3 text-gray-900 break-words">
                             {row.name || <span className="text-[#6B6B6B]">—</span>}
-                            {problem && <span className="block text-xs text-amber-700">{problem}</span>}
+                            {problem && <span className="block text-xs font-medium text-amber-800"><span aria-hidden>⚠ </span>{problem}</span>}
                           </td>
                           <td className="py-2.5 pr-3 break-all">{row.email || "—"}</td>
                           <td className="py-2.5 pr-3 whitespace-nowrap">{row.phone || "—"}</td>
@@ -146,7 +160,7 @@ export default function InviteesPreviewModal({ title = "Invitees List Preview", 
                 })}
                 {visible.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="py-8 text-center text-[#6B6B6B]">No invitees match your search.</td>
+                    <td colSpan={9} className="py-8 text-center text-[#6B6B6B]">{onlyProblems && !term ? "No rows with a problem." : "No invitees match your search."}</td>
                   </tr>
                 )}
               </tbody>

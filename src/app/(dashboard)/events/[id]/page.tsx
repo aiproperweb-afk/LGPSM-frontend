@@ -293,7 +293,8 @@ export default function EventDetailsPage() {
   const totalInvitees = reportLoaded ? report?.totalInvitees ?? 0 : null;
   const timeStatus = event.status === "CANCELLED" ? "Cancelled" : event.status === "COMPLETED" ? "Completed" : getDynamicEventStatus(event.schedule?.start, event.schedule?.end, "Upcoming");
   // Until the report has arrived nothing is known about invitations, so no claim is made about them
-  const status = reportLoaded && timeStatus === "Upcoming" && delivery.SENT === 0 && delivery.FAILED === 0 ? "Invitation not sent" : timeStatus;
+  // (a print-only event sends no invitations, so it is never "not sent")
+  const status = reportLoaded && timeStatus === "Upcoming" && delivery.SENT === 0 && delivery.FAILED === 0 && event.invitationType !== "PRINT" ? "Invitation not sent" : timeStatus;
   const statusTone: Record<string, string> = {
     "Invitation not sent": "bg-[#FFE9C0] text-[#6F5600]",
     Upcoming: "bg-[#C0FFD5] text-[#0F7A33]",

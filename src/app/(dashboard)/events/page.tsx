@@ -96,7 +96,7 @@ function toRow(e: RawEvent): EventRow {
   const id = String(e._id || e.id);
   const shown = eventDisplayStatus(e);
   const timeStatus: RowStatus = shown === "Completed" ? "Past" : (shown as RowStatus);
-  const status: RowStatus = e.status === "CANCELLED" ? "Cancelled" : timeStatus === "Upcoming" && !e.invitationsSent ? "Invitation not sent" : timeStatus;
+  const status: RowStatus = e.status === "CANCELLED" ? "Cancelled" : timeStatus === "Upcoming" && !e.invitationsSent && e.invitationType !== "PRINT" ? "Invitation not sent" : timeStatus;
   const endAt = e.schedule?.end ? new Date(e.schedule.end).getTime() : NaN;
   const ended = e.status === "COMPLETED" || (!Number.isNaN(endAt) && endAt < Date.now());
   const cat = typeof e.categoryId === "object" ? e.categoryId : null;

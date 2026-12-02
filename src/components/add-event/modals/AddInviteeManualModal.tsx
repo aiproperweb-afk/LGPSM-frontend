@@ -7,6 +7,7 @@ import { gsap } from "gsap";
 import { useOverlayClose } from "@/hooks/useOverlayClose";
 import { inviteeService, CreateInviteePayload } from "@/services/inviteeService";
 import CustomDropdown, { CustomDropdownOption } from "@/components/common/CustomDropdown";
+import { sessionPickHint } from "@/utils/sessionPick";
 import type { InviteeFieldKey } from "@/utils/inviteeFields";
 import { guestCountProblem, MAX_GUESTS_PER_PASS } from "@/utils/guestCount";
 
@@ -207,6 +208,7 @@ export default function AddInviteeManualModal({
                   onChange={onSessionChange}
                   options={sessionOptions.length === 1 ? [{ value: "", label: sessionOptions[0].name }] : [{ value: "", label: "All sessions (the whole event)" }, ...sessionOptions.map((s) => ({ value: s.id, label: s.name }))]}
                 />
+                <p className="mt-1 text-xs text-gray-500">{sessionPickHint(sessionOptions.map((o) => ({ ...o, listId: o.listId ?? o.id })), sessionId)}</p>
               </div>
             )}
 

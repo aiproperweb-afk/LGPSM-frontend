@@ -42,3 +42,15 @@ export function sessionPickOptionsFor(sessions: PickableSession[]): SessionPickO
 export function listIdFor(options: SessionPickOption[], chosenId: string): string {
   return options.find((o) => o.id === chosenId)?.listId ?? chosenId;
 }
+
+/** What choosing this in "Add to session" does to the guests added, said plainly (empty id: the whole event) */
+export function sessionPickHint(options: SessionPickOption[], chosenId: string): string {
+  const chosen = options.find((o) => o.id === chosenId);
+  if (!chosen) return "The guests you add can enter every session. To add them to one session only, choose that session.";
+  const owner = options.find((o) => o.id === chosen.listId);
+  const base = options.find((o) => o.id === chosen.id)?.name.replace(/ \(same guest list as .*\)$/, "") ?? chosen.name;
+  if (chosen.listId !== chosen.id && owner) {
+    return `${base} keeps the same guest list as ${owner.name}, so guests added here are on the list of both sessions. To give ${base} guests of its own, edit the session and turn off “Keep same invitees as”.`;
+  }
+  return `The guests you add can enter ${base} only.`;
+}

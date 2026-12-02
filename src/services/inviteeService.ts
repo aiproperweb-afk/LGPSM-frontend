@@ -219,6 +219,14 @@ export const inviteeService = {
     }, true);
   },
 
+  /** Deletes many guests of one event in one request (the same rules as deleting one: a guest with history is set aside, not erased) */
+  async bulkDeleteInvitees(eventId: string, inviteeIds: string[], removal?: { reason: string; email: boolean; whatsapp: boolean }): Promise<ApiResponse<{ requested: number; deleted: number; setAside: number; failed: { inviteeId: string; code: string }[] }>> {
+    return apiClient(`/api/v1/events/${eventId}/invitees/bulk-delete`, {
+      method: "POST",
+      body: JSON.stringify({ inviteeIds, ...(removal ? { reason: removal.reason, notify: { email: removal.email, whatsapp: removal.whatsapp } } : {}) }),
+    }, true);
+  },
+
   /** Takes guests out of one session only; those who can attend no other session come back in `onlyThisSession` */
   async removeFromSession(eventId: string, sessionId: string, inviteeIds: string[]): Promise<ApiResponse<{ removed: number; onlyThisSession: string[]; notInSession: number }>> {
     return apiClient(`/api/v1/events/${eventId}/invitees/session-access/remove`, { method: "POST", body: JSON.stringify({ sessionId, inviteeIds }) }, true);

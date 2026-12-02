@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sessionPickOptionsFor, listIdFor, ownListSessions } from "./sessionPick.ts";
+import { sessionPickOptionsFor, listIdFor, ownListSessions, sessionPickHint } from "./sessionPick.ts";
 
 const s = (id, name, inviteeSource = "NEW_LIST", sourceSessionId = null) => ({ _id: id, name, inviteeSource, sourceSessionId });
 
@@ -38,4 +38,13 @@ test("the whole event ('') stays the whole event", () => {
 
 test("ownListSessions still excludes copies (used for per-session Excel columns)", () => {
   assert.equal(ownListSessions([s("1", "Entry"), s("2", "Lunch", "COPY_SESSION", "1")]).length, 1);
+});
+
+test("the hint says where the guests will land", () => {
+  const own = sessionPickOptionsFor([s("1", "Entry"), s("2", "Lunch")]);
+  assert.match(sessionPickHint(own, ""), /every session/);
+  assert.equal(sessionPickHint(own, "2"), "The guests you add can enter Lunch only.");
+  const shared = sessionPickOptionsFor([s("1", "Entry"), s("2", "Lunch", "COPY_SESSION", "1")]);
+  assert.match(sessionPickHint(shared, "2"), /^Lunch keeps the same guest list as Entry, so guests added here are on the list of both sessions/);
+  assert.equal(sessionPickHint(shared, "1"), "The guests you add can enter Entry only.");
 });

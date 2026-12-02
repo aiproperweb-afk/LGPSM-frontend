@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { userService } from "@/services/userService";
 import type { UserData } from "@/services/tokenStorage";
 import { matchOptions } from "@/utils/searchOptions";
@@ -69,6 +70,12 @@ export default function ChooseOrganizerModal({ onChoose, onLeave }: { onChoose: 
               </button>
             ))
           )}
+        </div>
+        <div className="px-6 py-3 border-t border-[#E5E5E5]">
+          {/* The new organizer is made on its own page, which brings the administrator back here (the event started so far is kept on this device) */}
+          <Link href={`/event-organizer/add?next=${encodeURIComponent("/events/add")}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1F65FF] hover:underline">
+            <span aria-hidden className="text-base leading-none">+</span> Add a new organizer
+          </Link>
         </div>
         <div className="px-6 py-4 border-t border-[#E5E5E5] flex items-center justify-between gap-3">
           <button type="button" onClick={onLeave} className="text-sm text-gray-700 hover:underline cursor-pointer">Leave Add Event</button>

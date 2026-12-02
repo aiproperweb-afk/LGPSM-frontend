@@ -38,11 +38,11 @@ export default function RepeatedGuestsModal({ repeats, onFix, onConfirm }: { rep
             ))}
             {repeats.length > shown.length ? <li className="px-3 py-2 text-[#6B6B6B]">and {repeats.length - shown.length} more</li> : null}
           </ul>
-          <p className="text-sm text-[#15191C]/80">Choose <b>Confirm</b> to continue: the first row of each guest is kept and the repeated rows are skipped. Or fix the Excel and upload it again.</p>
+          <p className="text-sm text-[#15191C]/80">Choose <b>Keep and continue</b> to upload: the first row of each guest is kept and the repeated rows are skipped. Or <b>Discard</b> this file, fix the Excel and upload it again.</p>
         </div>
         <div className="flex items-center justify-end gap-3 p-4 border-t border-[#E5E5E5]">
-          <button type="button" onClick={onFix} className="px-6 py-[11px] bg-white border border-[#DDD] rounded-lg text-base font-semibold text-black cursor-pointer">Fix the Excel</button>
-          <button type="button" onClick={onConfirm} style={{ backgroundImage: "linear-gradient(180deg, #1F65FF 0%, #2071FF 33%, #2181FF 69%, #1F65FF 100%)" }} className="px-6 py-[11px] rounded-lg text-base font-semibold text-white cursor-pointer hover:brightness-95">Confirm</button>
+          <button type="button" onClick={onFix} className="px-6 py-[11px] bg-white border border-[#DDD] rounded-lg text-base font-semibold text-black cursor-pointer">Discard</button>
+          <button type="button" onClick={onConfirm} style={{ backgroundImage: "linear-gradient(180deg, #1F65FF 0%, #2071FF 33%, #2181FF 69%, #1F65FF 100%)" }} className="px-6 py-[11px] rounded-lg text-base font-semibold text-white cursor-pointer hover:brightness-95">Keep and continue</button>
         </div>
       </div>
     </div>

@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from "react";
 import { gsap } from "gsap";
 import { useOverlayClose } from "@/hooks/useOverlayClose";
 import CustomDropdown from "@/components/common/CustomDropdown";
+import { sessionPickHint } from "@/utils/sessionPick";
 
 interface AddInviteeChooserModalProps {
   isOpen: boolean;
@@ -11,7 +12,7 @@ interface AddInviteeChooserModalProps {
   onChooseExcel: () => void;
   onChooseManual: () => void;
   /** Sessions that keep their own invitee list; the choice is only offered when there is more than one */
-  sessionOptions?: { id: string; name: string }[];
+  sessionOptions?: { id: string; name: string; listId?: string }[];
   sessionId?: string;
   onSessionChange?: (id: string) => void;
 }
@@ -87,7 +88,7 @@ export default function AddInviteeChooserModal({
                 onChange={onSessionChange}
                 options={sessionOptions.length === 1 ? [{ value: "", label: sessionOptions[0].name }] : [{ value: "", label: "All sessions (the whole event)" }, ...sessionOptions.map((s) => ({ value: s.id, label: s.name }))]}
               />
-              <p className="mt-1 text-xs text-gray-500">Choose a session when it has its own invitee list. The guests you add can then enter that session.</p>
+              <p className="mt-1 text-xs text-gray-500">{sessionPickHint(sessionOptions.map((o) => ({ ...o, listId: o.listId ?? o.id })), sessionId)}</p>
             </div>
           )}
           <p className="text-sm text-gray-500 mb-4">

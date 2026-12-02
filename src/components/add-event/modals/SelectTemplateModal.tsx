@@ -94,13 +94,15 @@ export default function SelectTemplateModal({ isOpen, onClose, onSelectTemplate,
   // A template with no category suits every event type, so it is always offered; a category filter narrows the rest.
   // Within a category, templates made for a specific subcategory only show for that subcategory, general ones always do.
   const mineCount = templates.filter((t) => isOwnCard(t)).length;
-  const visible = templates.filter(
-    (t) =>
-      // "All templates" are the ones the admin published; "My templates" are the organizer's own uploaded cards
-      (scope === "mine" ? isOwnCard(t) : isPublished(t) || t._id === selectedTemplateId) &&
-      (!templateCategoryId(t) ||
-      ((!filterCategory || templateCategoryId(t) === filterCategory) && (!filterSub || !t.subcategoryId || t.subcategoryId === filterSub)))
-  );
+  const inScope = (t: Template) =>
+    // "All templates" are the ones the admin published; "My templates" are the organizer's own uploaded cards
+    (scope === "mine" ? isOwnCard(t) : isPublished(t) || t._id === selectedTemplateId) &&
+    (!templateCategoryId(t) ||
+      ((!filterCategory || templateCategoryId(t) === filterCategory) && (!filterSub || !t.subcategoryId || t.subcategoryId === filterSub)));
+  // The Master Card is the plain design every event can fall back on. Every event type has designs of its own, so it is not offered as a
+  // choice beside them; it stays when it is the one already in use, or when nothing else fits the filters (so there is always something to pick).
+  const designs = templates.filter((t) => inScope(t) && t.cardDesign !== "MASTER");
+  const visible = templates.filter((t) => inScope(t) && (t.cardDesign !== "MASTER" || designs.length === 0 || t._id === selectedTemplateId));
 
   // Choosing a template shows the event type it is made for in the two dropdowns (the same one "Use this template" fills into the event)
   const pick = (t: Template, wasSelected: boolean) => {

@@ -25,7 +25,11 @@ const organizerLabel = (o: UserData) => `${(o.profile?.organizationName as strin
 
 /** The "Add User" form, used by the Add User page and by All Users, so a system user can be added from either without leaving the page. */
 export default function AddSystemUserModal({ isAdmin, organizers = [], initialOrganizerId = "", lockOrganizer = false, onClose, onCreated }: Props) {
-  const [organizerId, setOrganizerId] = useState(initialOrganizerId);
+  const [picked, setPicked] = useState<string | null>(null);
+  // From an event the organizer is that event's own and is not asked. Otherwise the one chosen here, else the one already chosen on the
+  // page (which can arrive after this window opens: the event is still being loaded)
+  const organizerId = lockOrganizer ? initialOrganizerId : picked ?? initialOrganizerId;
+  const setOrganizerId = (id: string) => setPicked(id);
   const [form, setForm] = useState({ userName: "", contactNo: "", email: "", password: "" });
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -64,7 +68,7 @@ export default function AddSystemUserModal({ isAdmin, organizers = [], initialOr
 
         <form onSubmit={submit} noValidate={false} className="px-6 pt-5 space-y-5">
           {/* Admins: which organizer the new system user belongs to (required) */}
-          {isAdmin && (
+          {isAdmin && !lockOrganizer && (
             <div className="space-y-1.5">
               <label className="text-sm font-medium text-[#15191C]">Organizer<span className="text-red-500 ml-0.5">*</span></label>
               <CustomDropdown
@@ -74,11 +78,10 @@ export default function AddSystemUserModal({ isAdmin, organizers = [], initialOr
                 options={organizers.map((o) => ({ value: o._id, label: organizerLabel(o) }))}
                 placeholder="Select an organizer"
                 ariaLabel="Organizer this user is added for"
-                disabled={lockOrganizer}
                 invalid={!!formError && missingOrganizer}
                 emptyMessage="No organizers yet"
               />
-              <p className="text-xs text-[#6B6B6B]">{lockOrganizer ? "This event's organizer." : "The user is added to this organizer's system users."}</p>
+              <p className="text-xs text-[#6B6B6B]">The user is added to this organizer's system users.</p>
             </div>
           )}
 
@@ -145,7 +148,7 @@ export default function AddSystemUserModal({ isAdmin, organizers = [], initialOr
               <PopupMessage message={formError} />
 
               <div className="-mx-6 mt-6 px-6 py-4 border-t border-[#E0E0E0] flex items-center justify-end gap-3">
-                <button type="submit" disabled={isSubmitting || missingOrganizer} title={missingOrganizer ? "Select an organizer first" : undefined} className="px-6 py-[11px] bg-[#1F65FF] hover:bg-[#1A56DB] text-white text-base font-semibold rounded-lg transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                <button type="submit" disabled={isSubmitting || missingOrganizer} title={missingOrganizer ? (lockOrganizer ? "Loading this event's organizer…" : "Select an organizer first") : undefined} className="px-6 py-[11px] bg-[#1F65FF] hover:bg-[#1A56DB] text-white text-base font-semibold rounded-lg transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                   {isSubmitting ? "Adding..." : "Add"}
                 </button>
               </div>

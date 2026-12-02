@@ -337,6 +337,7 @@ export default function InviteesManagementPage() {
   const inviteePageCount = Math.max(1, Math.ceil(filteredInvitees.length / INVITEE_PAGE_SIZE));
   const visible = filteredInvitees.slice((inviteePage - 1) * INVITEE_PAGE_SIZE, inviteePage * INVITEE_PAGE_SIZE);
   const allVisibleSelected = visible.length > 0 && visible.every((i) => selectedIds.includes(i._id));
+  const allFilteredSelected = filteredInvitees.length > 0 && filteredInvitees.every((i) => selectedIds.includes(i._id));
 
   useEffect(() => {
     setInviteePage(1);
@@ -795,16 +796,27 @@ export default function InviteesManagementPage() {
   // Delete selected: every ticked guest at once. For a guest already invited the server keeps their history and stops their pass.
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [deleteProgress, setDeleteProgress] = useState<{ done: number; total: number } | null>(null);
   const deleteSelected = async (removal: RemovalDetails) => {
     const ids = selectedIds.slice();
     if (!ids.length) return;
     setBulkDeleting(true);
-    const results = await Promise.all(ids.map((id) => inviteeService.deleteInvitee(id, removal).catch(() => ({ success: false }))));
+    // a few hundred at a time, so that a whole list can be deleted and the person sees how far it has got
+    const CHUNK = 200;
+    let deleted = 0;
+    let failed = 0;
+    setDeleteProgress({ done: 0, total: ids.length });
+    for (let from = 0; from < ids.length; from += CHUNK) {
+      const part = ids.slice(from, from + CHUNK);
+      const res = await inviteeService.bulkDeleteInvitees(eventId, part, removal).catch(() => ({ success: false, data: undefined }));
+      if (res.success && res.data) { deleted += res.data.deleted; failed += res.data.failed.length; } else failed += part.length;
+      setDeleteProgress({ done: Math.min(ids.length, from + CHUNK), total: ids.length });
+    }
+    setDeleteProgress(null);
     setBulkDeleting(false);
-    const failed = results.filter((r) => !r.success).length;
     setSelectedIds([]);
-    if (failed) showAlert(`${ids.length - failed} deleted; ${failed} could not be deleted. Please try again.`, "warning");
-    else showAlert(`${ids.length} ${ids.length === 1 ? "invitee" : "invitees"} deleted.`, "success");
+    if (failed) showAlert(`${deleted} deleted; ${failed} could not be deleted. Please try again.`, "warning");
+    else showAlert(`${deleted} ${deleted === 1 ? "invitee" : "invitees"} deleted.`, "success");
     await load();
     notifyDbUpdate();
   };
@@ -985,7 +997,7 @@ export default function InviteesManagementPage() {
                 {!historical && selectedIds.length > 0 && (
                   <button type="button" onClick={() => void askRemove(selectedIds, () => setBulkOpen(true))} disabled={bulkDeleting || busy !== null} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium border border-rose-200 text-rose-700 bg-white hover:bg-rose-50 cursor-pointer disabled:opacity-50">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" /></svg>
-                    {bulkDeleting ? "Deleting…" : `Delete selected (${selectedIds.length})`}
+                    {bulkDeleting ? (deleteProgress && deleteProgress.total > 200 ? `Deleting… ${deleteProgress.done} of ${deleteProgress.total}` : "Deleting…") : `Delete selected (${selectedIds.length})`}
                   </button>
                 )}
               </div>
@@ -1016,13 +1028,28 @@ export default function InviteesManagementPage() {
                 )}
                 {invitees.length > 0 && (
                   <span>
-                    {invitees.length} invitee{invitees.length === 1 ? "" : "s"}
+                    {/* with a filter or a search in force the number is what is listed, and the event's whole list is named beside it */}
+                    {filteredInvitees.length === invitees.length
+                      ? <>{invitees.length} invitee{invitees.length === 1 ? "" : "s"}</>
+                      : <>{filteredInvitees.length} invitee{filteredInvitees.length === 1 ? "" : "s"} shown · {invitees.length} on the event</>}
                     {lifecycleStarted && <> · {invitees.length - notInvited.length} invited · {notInvited.length} not yet invited</>}
                     {selectedIds.length > 0 && <> · {selectedIds.length} selected</>}
                   </span>
                 )}
               </div>
             </div>
+
+            {/* Select All ticks the page shown; this offers every guest the filters leave, however many pages that is (as in a mail list) */}
+            {!historical && allVisibleSelected && filteredInvitees.length > visible.length && (
+              <p className="flex flex-wrap items-center gap-2 rounded-md bg-[#EEF3FF] px-3 py-2 text-sm text-[#15191C]" role="status">
+                {allFilteredSelected
+                  ? <>All {filteredInvitees.length} invitees{filteredInvitees.length === invitees.length ? "" : " shown"} are selected.</>
+                  : <>All {visible.length} invitees on this page are selected.</>}
+                {allFilteredSelected
+                  ? <button type="button" onClick={() => setSelectedIds([])} className="font-semibold text-[#1F65FF] hover:underline cursor-pointer">Clear selection</button>
+                  : <button type="button" onClick={() => setSelectedIds(filteredInvitees.map((i) => i._id))} className="font-semibold text-[#1F65FF] hover:underline cursor-pointer">Select all {filteredInvitees.length} invitees{filteredInvitees.length === invitees.length ? "" : " shown"}</button>}
+              </p>
+            )}
 
             {filterSession && selectedIds.length > 0 && ownLists.some((s) => s._id === filterSession._id) && (
               <button type="button" onClick={handleGrantAccess} disabled={busy !== null} className={`${btn} bg-[#262A2D] text-white hover:bg-black`}>
