@@ -34,6 +34,7 @@ export const NAV_ENTRIES: NavEntry[] = [
     roles: ["ADMIN"],
     children: [
       { key: "add-event", label: "Add New Event", href: "/events/add", roles: ["ADMIN"] },
+      { key: "event-assistant", label: "Create with Assistant", href: "/events/assistant", roles: ["ADMIN"] },
       { key: "events-list", label: "Events", href: "/events", roles: ["ADMIN"] },
       { key: "add-invitees", label: "Add Invitees", href: "/events/select/invitees?from=sidebar", roles: ["ADMIN"] },
       { key: "all-invitees", label: "All Invitees", href: "/events/all-invitees", roles: ["ADMIN"] },
@@ -47,6 +48,7 @@ export const NAV_ENTRIES: NavEntry[] = [
   // ORGANIZER shell: Event Management and Invitees Management are top-level items with their own icons (the "Configurations"
   // group they used to sit in was removed at the client's request). The keys are unchanged, so active-state matching still works.
   { key: "event-management", label: "Event Management", icon: "event", href: "/events", roles: ["ORGANIZER"] },
+  { key: "event-assistant", label: "Event Assistant", icon: "event", href: "/events/assistant", roles: ["ORGANIZER"] },
   { key: "invitees-management", label: "Invitees Management", icon: "people", href: "/events/select/invitees?from=sidebar", roles: ["ORGANIZER"] },
   { key: "all-invitees", label: "All Invitees", icon: "people", href: "/events/all-invitees", roles: ["ORGANIZER"] },
   // Hidden for now: organizers choose, upload and delete their templates in the template window while creating an event.
