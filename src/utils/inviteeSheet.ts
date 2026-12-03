@@ -44,6 +44,7 @@ export async function parseInviteeSheet(file: File, sessionNames: string[] = [],
   if (nonBlank.length === 0) return { rows: [], problems: [], missingColumns: [], ignoredColumns: [] };
 
   let nameIdx = -1, emailIdx = -1, mobileIdx = -1, companyIdx = -1, identityIdx = -1, identity2Idx = -1, guestsIdx = -1;
+  let looseName = -1, looseEmail = -1, looseMobile = -1;
   const sessionColumns = new Map<number, string>();
   const header = nonBlank[0].map((c) => clean(c).toLowerCase());
   const customIdentity = (expected?.find((c) => c.key === "identity")?.header || "").toLowerCase();
@@ -61,12 +62,16 @@ export async function parseInviteeSheet(file: File, sessionNames: string[] = [],
       else if (meaningOf(c) === "email" && emailIdx === -1) emailIdx = i;
       else if (meaningOf(c) === "name" && nameIdx === -1) nameIdx = i;
       else if (c.includes("company") || c.includes("organization") || c.includes("organisation")) companyIdx = i;
-      else if (c.includes("name")) nameIdx = i;
-      else if (c.includes("email") || c.includes("mail")) emailIdx = i;
-      else if (c.includes("mobile") || c.includes("phone") || c.includes("contact") || c.includes("whatsapp")) mobileIdx = i;
+      else if (c.includes("name")) { if (looseName === -1) looseName = i; }
+      else if (c.includes("email") || c.includes("mail")) { if (looseEmail === -1) looseEmail = i; }
+      else if (c.includes("mobile") || c.includes("phone") || c.includes("contact") || c.includes("whatsapp")) { if (looseMobile === -1) looseMobile = i; }
       const sessionName = sessionNames.find((name) => name.trim().toLowerCase() === c);
       if (sessionName) sessionColumns.set(i, sessionName);
     });
+    // a heading that only CONTAINS the word ("Club Name", "Emergency Contact") is a last resort: it never replaces the real column
+    if (nameIdx === -1) nameIdx = looseName;
+    if (emailIdx === -1) emailIdx = looseEmail;
+    if (mobileIdx === -1) mobileIdx = looseMobile;
   } else {
     nameIdx = 0; emailIdx = 1; mobileIdx = 2; companyIdx = 3;
   }
@@ -80,7 +85,10 @@ export async function parseInviteeSheet(file: File, sessionNames: string[] = [],
   const dataRows = hasHeader ? nonBlank.slice(1) : nonBlank;
   const rows: InviteeSheetRow[] = [];
   const problems: ParsedInviteeSheet["problems"] = [];
+  // a row with no name, e-mail, mobile or guest count (only a serial number, say) holds no guest
+  const guestColumns = [nameIdx, emailIdx, mobileIdx].some((i) => i >= 0) ? [nameIdx, emailIdx, mobileIdx, guestsIdx] : null;
   dataRows.forEach((r, i) => {
+    if (guestColumns && guestColumns.every((c) => cell(r, c) === "")) return;
     const rowNo = String(i + (hasHeader ? 2 : 1));
     const sessionValues = sessionColumns.size ? Object.fromEntries([...sessionColumns].map(([idx, name]) => [name, !["N", "NO", "FALSE", "0"].includes(cell(r, idx).toUpperCase())])) : undefined;
     const row: InviteeSheetRow = { id: rowNo, name: cell(r, nameIdx), email: cell(r, emailIdx).toLowerCase(), phone: cell(r, mobileIdx), guests: guestsIdx >= 0 ? cell(r, guestsIdx) : undefined, company: wants("company") ? cell(r, companyIdx) : "", identity: wants("identity") ? cell(r, identityIdx) : "", identity2: wants("identity2") ? cell(r, identity2Idx) : "", sessions: sessionValues };

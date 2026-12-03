@@ -20,6 +20,7 @@ import type { UserData } from "@/services/tokenStorage";
 import { usePageTitle } from "@/context/PageTitleContext";
 import { Skeleton, SkeletonRegion, TableSkeleton } from "@/components/common/Skeleton";
 import { formatDate, formatDateTime } from "@/utils/dateTime";
+import { organizerName } from "@/utils/accountType";
 
 interface EventRow {
   id: string;
@@ -99,7 +100,7 @@ export default function OrganizerDetailsPage() {
 
       const foundOrg: OrganizerDetail = {
         id: matched._id || matched.id,
-        name: matched.profile?.organizationName || matched.fullName || "Organisation not set",
+        name: organizerName(matched),
         email: matched.email || "—",
         phone: matched.phone || "—",
         logoUrl: matched.avatarUrl || matched.profile?.avatarUrl,
@@ -127,7 +128,7 @@ export default function OrganizerDetailsPage() {
           id: rawId,
           eventId: formatEventId(ev.eventId || rawId),
           name: ev.title || ev.eventName || "Untitled Event",
-          organizer: ev.organizerId?.profile?.organizationName || "Organisation not set",
+          organizer: organizerName(ev.organizerId),
           createdOn: formatDate(ev.createdAt, "—"),
           category: ev.categoryId?.name || ev.category || "—",
           startDate: formatDateTime(start, "TBD"),

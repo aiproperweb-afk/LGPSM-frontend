@@ -6,11 +6,14 @@ import { TableSkeletonRows } from "@/components/common/Skeleton";
 import RowMenu, { EditIcon, TrashIcon } from "@/components/common/RowMenu";
 import { useRouter } from "next/navigation";
 import { formatMoney } from "@/utils/money";
+import CustomDropdown from "@/components/common/CustomDropdown";
 
 interface EarningsTableProps {
   activeTab: "organizer" | "event";
   setActiveTab: (tab: "organizer" | "event") => void;
   records: EarningsRecord[];
+  /** By Organizer: show one of the row's events, or "" for the totals of all of them */
+  onPickEvent: (rowId: string, eventId: string) => void;
   loading?: boolean;
   searchQuery: string;
   setSearchQuery: (val: string) => void;
@@ -31,6 +34,7 @@ export default function EarningsTable({
   activeTab,
   setActiveTab,
   records,
+  onPickEvent,
   loading = false,
   searchQuery,
   setSearchQuery,
@@ -46,12 +50,15 @@ export default function EarningsTable({
   onExportCSV,
 }: EarningsTableProps) {
   const router = useRouter();
+  // the one event a row stands for: an event row, or an organizer's row with an event picked or only one event
+  const openable = (r: EarningsRecord) =>
+    r.id.startsWith("evt_") ? r.id : (r.pickedId ?? (r.events?.length === 1 ? r.events[0].id : undefined));
   return (
     <div className="bg-white border border-gray-200 rounded-md p-6 space-y-5">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-medium text-[#15191C]">Earnings</h2>
         <div className="flex items-center gap-2 text-xs">
-          <span className="text-gray-500">68 Records:</span>
+          <span className="text-gray-500">{records.length} {records.length === 1 ? "Record" : "Records"}:</span>
           <button
             type="button"
             onClick={onExportCSV}
@@ -206,7 +213,23 @@ export default function EarningsTable({
                   {activeTab === "organizer" ? r.organizer : r.eventName}
                 </td>
                 <td className="py-4 px-4 text-gray-700 font-medium">
-                  {activeTab === "organizer" ? r.eventName : r.organizer}
+                  {activeTab !== "organizer" ? (
+                    r.organizer
+                  ) : r.events && r.events.length > 1 ? (
+                    // several events: a picker of fixed width, so the column does not grow with every event
+                    <div className="w-60 whitespace-normal">
+                      <CustomDropdown
+                        compact
+                        portal
+                        ariaLabel={`Event of ${r.organizer}`}
+                        value={r.pickedId ?? "all"}
+                        onChange={(value) => onPickEvent(r.id, value === "all" ? "" : value)}
+                        options={[{ value: "all", label: `All events (${r.events.length})` }, ...r.events.map((e) => ({ value: e.id, label: e.eventName }))]}
+                      />
+                    </div>
+                  ) : (
+                    r.eventName
+                  )}
                 </td>
                 <td className="py-4 px-4 text-gray-600">{r.dateOfPayment}</td>
                 <td className="py-4 px-4 text-gray-900 font-semibold">{r.invites}</td>
@@ -217,7 +240,7 @@ export default function EarningsTable({
                   <RowMenu
                     label={`Actions for ${activeTab === "organizer" ? r.organizer : r.eventName}`}
                     items={[
-                      ...(r.id.startsWith("evt_") ? [{ label: "Open event", icon: EditIcon, onClick: () => router.push(`/events/${r.id.slice(4)}`) }] : []),
+                      ...(openable(r) ? [{ label: "Open event", icon: EditIcon, onClick: () => router.push(`/events/${openable(r)!.slice(4)}`) }] : []),
                       { label: "Hide from this list", icon: TrashIcon, onClick: () => onHideRow(r.id) },
                     ]}
                   />

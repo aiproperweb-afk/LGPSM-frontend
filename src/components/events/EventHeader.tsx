@@ -10,6 +10,7 @@ import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import EventHeaderBar from "@/components/events/EventHeaderBar";
 import EventCancelModal from "@/components/events/EventCancelModal";
 import EventCleanupModal from "@/components/events/EventCleanupModal";
+import { organizerName } from "@/utils/accountType";
 
 interface HeaderEvent {
   title: string;
@@ -17,7 +18,7 @@ interface HeaderEvent {
   schedule?: { start?: string; end?: string };
   categoryId?: { name?: string } | string;
   subcategory?: { name?: string } | null;
-  organizerId?: { profile?: { organizationName?: string } } | string;
+  organizerId?: { fullName?: string; profile?: { organizationName?: string } } | string;
   location?: { address?: string } | string;
   operationalDataCleared?: boolean;
   cardsDownloadedAt?: string;
@@ -67,7 +68,7 @@ export default function EventHeader({ eventId }: { eventId: string }) {
   const delivery = report?.deliverySummary || { SENT: 0, PENDING: 0, FAILED: 0 };
   const categoryName = typeof event.categoryId === "object" ? event.categoryId?.name : "";
   const categoryPill = [categoryName, event.subcategory?.name].filter(Boolean).join(" · ");
-  const organizer = typeof event.organizerId === "object" ? event.organizerId?.profile?.organizationName || "Organisation not set" : "Organisation not set";
+  const organizer = organizerName(event.organizerId);
   const venue = typeof event.location === "string" ? event.location : event.location?.address;
   const endMs = event.schedule?.end ? new Date(event.schedule.end).getTime() : NaN;
   const eventEnded = event.status === "COMPLETED" || (!Number.isNaN(endMs) && endMs <= now);

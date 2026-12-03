@@ -11,4 +11,8 @@ export interface EarningsRecord {
   amount: number;
   // ISO start of the event, used for the date-range filter
   eventStart?: string;
+  // an organizer's row: the events it adds up
+  events?: EarningsRecord[];
+  // an organizer's row showing one of those events instead of the totals
+  pickedId?: string;
 }

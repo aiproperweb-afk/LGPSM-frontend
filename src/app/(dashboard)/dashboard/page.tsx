@@ -21,6 +21,7 @@ import { Skeleton, TableSkeletonRows } from "@/components/common/Skeleton";
 import { formatDateTime } from "@/utils/dateTime";
 import { settleRange, startsWithin } from "@/utils/dateRange";
 import { formatMoney } from "@/utils/money";
+import { organizerName } from "@/utils/accountType";
 
 interface OrganizerSummary {
   id: string;
@@ -221,7 +222,7 @@ export default function DashboardPage() {
               const owned = events.filter((e) => String(e.organizerId?._id || e.organizerId) === String(org._id));
               return {
                 id: org._id,
-                name: org.profile?.organizationName || "Organisation not set",
+                name: organizerName(org),
                 email: org.email,
                 phone: org.phone || "—",
                 totalEvents: owned.length,

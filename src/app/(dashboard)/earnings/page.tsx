@@ -11,6 +11,7 @@ import EarningsStatsRow from "@/components/earnings/EarningsStatsRow";
 import EarningsTable from "@/components/earnings/EarningsTable";
 import { EarningsData, platformSettingsService } from "@/services/platformSettingsService";
 import { parseEventDate } from "@/utils/eventUtils";
+import { groupByOrganizer, matchesSearch, showPickedEvent } from "@/utils/earnings";
 
 export default function EarningsPage() {
   const [activeTab, setActiveTab] = useState<"organizer" | "event">("organizer");
@@ -24,6 +25,8 @@ export default function EarningsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [isSavedNotice, setIsSavedNotice] = useState(false);
+  // By Organizer: the event each row is showing, by row id (none = the totals of all its events)
+  const [pickedEvents, setPickedEvents] = useState<Record<string, string>>({});
 
   const [earnings, setEarnings] = useState<EarningsData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -67,7 +70,7 @@ export default function EarningsPage() {
     .map((ev) => ({
       id: `evt_${ev.eventId}`,
       eventName: ev.eventName,
-      organizer: ev.organizerName || "Organisation not set",
+      organizer: ev.organizerName || "Organizer",
       dateOfPayment: "—",
       invites: ev.invitesSent,
       rate: ev.ratePerInvitee,
@@ -75,21 +78,9 @@ export default function EarningsPage() {
       eventStart: ev.eventStart,
     }));
 
-  const organizerMap = new Map<string, EarningsRecord>();
-  eventRecords.forEach((r) => {
-    const existing = organizerMap.get(r.organizer);
-    if (existing) {
-      existing.invites += r.invites;
-      existing.amount += r.amount;
-      if (existing.rate !== r.rate) existing.mixedRates = true;
-      existing.eventName = `${existing.eventName}, ${r.eventName}`;
-    } else {
-      organizerMap.set(r.organizer, { ...r, id: `org_${r.organizer}` });
-    }
-  });
-  const organizerRecords = Array.from(organizerMap.values());
+  const organizerRecords = groupByOrganizer(eventRecords);
 
-  const currentRecords = (activeTab === "organizer" ? organizerRecords : eventRecords).filter(
+  const currentRecords = (activeTab === "organizer" ? organizerRecords.map((r) => showPickedEvent(r, pickedEvents[r.id])) : eventRecords).filter(
     (r) => !hiddenIds.includes(r.id)
   );
   const estimatedTotal = eventRecords.reduce((sum, r) => sum + r.amount, 0);
@@ -154,10 +145,7 @@ export default function EarningsPage() {
     a.click();
   };
 
-  const filteredRecords = currentRecords.filter((r) =>
-    r.organizer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    r.eventName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredRecords = currentRecords.filter((r) => matchesSearch(r, searchQuery));
 
   return (
     <div className="w-full min-h-full bg-white">
@@ -187,6 +175,7 @@ export default function EarningsPage() {
           activeTab={activeTab}
           setActiveTab={setActiveTab}
           records={filteredRecords}
+          onPickEvent={(rowId, eventId) => setPickedEvents((prev) => ({ ...prev, [rowId]: eventId }))}
           loading={loading}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}

@@ -16,6 +16,7 @@ import Icon from "@/components/icons/Icon";
 import Pagination from "@/components/common/Pagination";
 import { paginate } from "@/utils/pagination.mjs";
 import { formatMoney } from "@/utils/money";
+import { organizerName } from "@/utils/accountType";
 
 interface OrganizerRow {
   id: string;
@@ -62,8 +63,7 @@ export default function AllOrganizersPage() {
           const organizerUsersOnly = res.data.filter((u: any) => u.role === "ORGANIZER");
           const apiOrgs = organizerUsersOnly.map((u: any, idx: number) => ({
             id: u._id || u.id || `org_${idx}`,
-            // an individual organizer has no organization name: the person's own name is shown
-            name: u.profile?.organizationName || u.fullName || "Organisation not set",
+            name: organizerName(u),
             type: ((u.profile?.organizationType ?? (u.profile?.organizationName ? "ORGANIZATION" : "INDIVIDUAL")) === "ORGANIZATION" ? "Organization" : "Individual") as string,
             accountName: u.fullName || u.name || "Event Organizer",
             email: u.email || "--",

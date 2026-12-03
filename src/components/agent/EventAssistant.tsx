@@ -8,10 +8,28 @@ import { useAuth } from "@/context/AuthContext";
 
 type Bubble = { role: "user" | "assistant"; text: string };
 
+// Starting points shown on an empty conversation; picking one fills the box so it can be changed before sending
+const EXAMPLES = [
+  "A conference called Soil Summit in Pune on 2 March 2031, 10am to 5pm, hosted by Soil Trust, contact 9876543210",
+  "I want to create a wedding reception",
+  "Plan a one day workshop with two sessions",
+];
+
 const optionClass = (on: boolean) =>
-  `px-3.5 py-2 rounded-md border text-sm text-left cursor-pointer transition-colors ${on ? "border-[#1F65FF] bg-[#EAF1FF] text-[#1F65FF] font-semibold" : "border-[#E0E0E0] bg-white text-[#15191C] hover:bg-gray-50"}`;
+  `px-3.5 py-2 rounded-md border text-sm text-left cursor-pointer transition-colors ${on ? "border-brand-primary bg-[#E5ECFF] text-brand-primary font-semibold" : "border-[#E0E0E0] bg-white text-[#15191C] hover:bg-gray-50"}`;
 const inputClass = "w-full h-[44px] px-3.5 text-sm bg-[#FAFAFA] border border-[#E0E0E0] rounded-md focus:outline-none focus:border-black";
-const primary = "px-5 py-2.5 bg-[#1F65FF] hover:bg-[#1A56DB] text-white text-sm font-semibold rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+const primary = "px-5 py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white text-sm font-semibold rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+
+/** The assistant's mark beside what it says */
+function AssistantMark({ className = "size-8" }: { className?: string }) {
+  return (
+    <span aria-hidden className={`${className} shrink-0 rounded-full bg-[#E5ECFF] text-brand-primary flex items-center justify-center`}>
+      <svg className="size-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.9 9.9 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+      </svg>
+    </span>
+  );
+}
 
 const inputTypeOf = (q: AgentQuestion) => ({ date: "date", time: "time", number: "number", phone: "tel", text: "text", choice: "text" }[q.type]);
 
@@ -55,6 +73,7 @@ export default function EventAssistant() {
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(true);
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const remember = (id: string | null) => {
     try { if (id) localStorage.setItem(threadKey(userId), id); else localStorage.removeItem(threadKey(userId)); } catch { /* storage may be blocked: the conversation just is not offered again */ }
@@ -82,7 +101,7 @@ export default function EventAssistant() {
   }, [userId]);
 
   useEffect(() => { if (userId) void restore(); }, [userId, restore]);
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [bubbles, reply, busy]);
+  useEffect(() => { if (bubbles.length) endRef.current?.scrollIntoView({ block: "end" }); }, [bubbles, reply, busy]);
 
   const take = (res: Awaited<ReturnType<typeof agentService.start>>, said: string) => {
     if (!res.ok) { setError(res.message); return false; }
@@ -121,20 +140,38 @@ export default function EventAssistant() {
   const decision = questions.length === 1 && isDecision(questions[0]) ? questions[0] : null;
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-68px)] max-w-3xl w-full mx-auto">
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4" aria-live="polite">
+    <div className="flex-1 min-h-0 flex flex-col w-full px-4 sm:px-6 py-4 sm:py-6">
+      <section aria-label="Event assistant chat" className="flex-1 min-h-0 flex flex-col w-full max-w-4xl mx-auto bg-white border border-[#E0E0E0] rounded-lg overflow-clip">
+        <div className="flex items-center gap-3 border-b border-[#E5E5E5] px-4 sm:px-5 py-3">
+          <AssistantMark className="size-9" />
+          <div className="flex-1 min-w-0">
+            <h2 className="text-sm font-semibold text-[#15191C]">Create an event by chat</h2>
+            <p className="text-xs text-[#6B6B6B] truncate">Nothing is created until you approve the plan</p>
+          </div>
+          {threadId && panel !== "done" && (
+            <button type="button" onClick={startOver} disabled={!!busy} className="px-3.5 py-2 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap disabled:opacity-50">New chat</button>
+          )}
+        </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto bg-[#F8F9FA] px-4 sm:px-5 py-5 space-y-4" aria-live="polite">
         {restoring ? (
           <p role="status" className="text-sm text-[#6B6B6B]">Looking for your conversation…</p>
         ) : bubbles.length === 0 ? (
-          <div className="rounded-lg border border-[#E0E0E0] bg-[#F7F9FF] p-5 text-sm text-[#15191C] space-y-2">
-            <p className="font-medium">Tell me about the event you want to create.</p>
-            <p className="text-[#4B4F52]">For example: “A conference called Soil Summit in Pune on 2 March 2031, 10am to 5pm, hosted by Soil Trust, contact 9876543210.” I will ask for whatever is missing, show you the plan, and create the event only after you approve it.</p>
-            <p className="text-[#4B4F52]">I only create new events. For guests, invitations, payments or changes to an event, I will point you to the right screen.</p>
+          <div className="flex flex-col items-center text-center gap-3 py-6 text-sm">
+            <AssistantMark className="size-14" />
+            <p className="text-xl font-medium text-[#15191C]">Tell me about the event you want to create</p>
+            <p className="max-w-lg text-[#4B4F52]">I will ask for whatever is missing, show you the plan, and create the event only after you approve it. I only create new events: for guests, invitations, payments or changes to an event, I will point you to the right screen.</p>
+            <div className="w-full max-w-lg space-y-2 pt-2">
+              {EXAMPLES.map((example) => (
+                <button key={example} type="button" onClick={() => { setText(example); inputRef.current?.focus(); }} className="w-full text-left px-4 py-3 bg-white border border-[#E0E0E0] rounded-md text-[#15191C] hover:border-brand-primary hover:text-brand-primary transition-colors cursor-pointer">{example}</button>
+              ))}
+            </div>
           </div>
         ) : (
           bubbles.map((b, i) => (
-            <div key={i} className={`flex ${b.role === "user" ? "justify-end" : "justify-start"}`}>
-              <p className={`max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm ${b.role === "user" ? "bg-[#1F65FF] text-white" : "bg-white border border-[#E0E0E0] text-[#15191C]"}`}>{b.text}</p>
+            <div key={i} className={`flex items-start gap-2.5 ${b.role === "user" ? "justify-end" : "justify-start"}`}>
+              {b.role === "assistant" && <AssistantMark />}
+              <p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-lg px-4 py-2.5 text-sm ${b.role === "user" ? "bg-brand-primary text-white" : "bg-white border border-[#E0E0E0] text-[#15191C]"}`}>{b.text}</p>
             </div>
           ))
         )}
@@ -153,7 +190,7 @@ export default function EventAssistant() {
         )}
 
         {(panel === "decision" || panel === "paused" || (panel === "questions" && decision)) && decision && (
-          <div className="rounded-lg border border-[#B9CBF5] bg-[#F5F8FF] p-4 space-y-3">
+          <div className="rounded-lg border border-brand-primary/30 bg-[#E5ECFF]/40 p-4 space-y-3">
             <p className="text-sm font-medium text-[#15191C]">{decision.text}</p>
             <div className="flex flex-wrap gap-2">
               {decision.options.map((o) => (
@@ -203,12 +240,12 @@ export default function EventAssistant() {
       </div>
 
       {panel !== "done" && (
-        <form className="border-t border-[#E5E5E5] bg-white px-4 sm:px-6 py-3 flex items-center gap-3" onSubmit={(e) => { e.preventDefault(); void say(text); }}>
-          <input aria-label="Message to the event assistant" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={panel === "questions" ? "Or type a message…" : "Describe the event you want to create…"} className={inputClass} disabled={!!busy || restoring} />
-          <button type="submit" disabled={!!busy || restoring || !text.trim()} className={primary}>Send</button>
-          {threadId && <button type="button" onClick={startOver} disabled={!!busy} className="text-sm text-gray-700 hover:underline cursor-pointer whitespace-nowrap">New chat</button>}
+        <form className="border-t border-[#E5E5E5] bg-white px-4 sm:px-5 py-3 flex items-center gap-3" onSubmit={(e) => { e.preventDefault(); void say(text); }}>
+          <input ref={inputRef} aria-label="Message to the event assistant" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder={panel === "questions" ? "Or type a message…" : "Describe the event you want to create…"} className={inputClass} disabled={!!busy || restoring} />
+          <button type="submit" disabled={!!busy || restoring || !text.trim()} className={`${primary} h-[44px]`}>Send</button>
         </form>
       )}
+      </section>
     </div>
   );
 }

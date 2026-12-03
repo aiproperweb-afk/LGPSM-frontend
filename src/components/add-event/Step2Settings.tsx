@@ -125,15 +125,17 @@ export default function Step2Settings({ draft, onChange, errors, features, sampl
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {CARD_DISPLAY_OPTIONS.filter(({ key }) => key !== "inviteeName").map(({ key, label }) => {
-            const display = { ...CARD_DISPLAY_DEFAULTS, ...(draft.cardDisplay || {}) };
+            // nothing to show without a logo: unticked and locked until one is added. The saved choice is left alone, so it comes back then
+            const noLogo = key === "logo" && !draft.logoKey;
             return (
-              <label key={key} htmlFor={`card-show-${key}`} className="flex items-center gap-2.5 rounded-md border border-[#E0E0E0] px-3 py-2.5 text-sm font-medium text-[#15191C] cursor-pointer">
-                <input id={`card-show-${key}`} type="checkbox" checked={display[key]} onChange={(e) => onChange({ cardDisplay: { ...display, [key]: e.target.checked } })} className="size-[18px] accent-[#1A9242] cursor-pointer" />
+              <label key={key} htmlFor={`card-show-${key}`} title={noLogo ? "Add an event logo in Event Details to use this" : undefined} className={`flex items-center gap-2.5 rounded-md border border-[#E0E0E0] px-3 py-2.5 text-sm font-medium ${noLogo ? "bg-gray-50 text-gray-400 cursor-not-allowed" : "text-[#15191C] cursor-pointer"}`}>
+                <input id={`card-show-${key}`} type="checkbox" checked={!noLogo && display[key]} disabled={noLogo} aria-describedby={noLogo ? "card-logo-hint" : undefined} onChange={(e) => onChange({ cardDisplay: { ...display, [key]: e.target.checked } })} className="size-[18px] accent-[#1A9242] cursor-pointer disabled:cursor-not-allowed" />
                 {label}
               </label>
             );
           })}
         </div>
+        {!draft.logoKey && <p id="card-logo-hint" className="text-xs text-[#6B6B6B]">Add an event logo in Event Details to use the Event Logo option.</p>}
         <PopupMessage message={draft.cardDisplay?.qr === false ? "Cards will be printed without the QR code. Guests will need to open their invitation link to show their entry QR at check-in." : null} type="warning" title="No QR code on the cards" />
       </div>
       )}

@@ -12,6 +12,7 @@ import { UserData } from "@/services/tokenStorage";
 import { EVENT_DESCRIPTION_MAX_LENGTH, EVENT_LOCATION_MAX_LENGTH, EVENT_TITLE_MAX_LENGTH } from "@/utils/eventLimits.mjs";
 import InfoTip from "@/components/common/InfoTip";
 import { Skeleton, SkeletonRegion } from "@/components/common/Skeleton";
+import { organizerName } from "@/utils/accountType";
 
 
 export type EventDateField = "start" | "end" | "rsvpDeadline";
@@ -147,7 +148,7 @@ function OrganizerSelectField({
                     </span>
                   );
                 }
-                const name = org.profile?.organizationName || "Organisation not set";
+                const name = organizerName(org);
                 return (
                   <span
                     key={id}
@@ -201,7 +202,7 @@ function OrganizerSelectField({
             ) : (
               filtered.map((org) => {
                 const isSelected = selectedIds.includes(org._id);
-                const organizationName = org.profile?.organizationName || "Organisation not set";
+                const name = organizerName(org);
                 return (
                   <div
                     key={org._id}
@@ -219,8 +220,8 @@ function OrganizerSelectField({
                         className="w-4 h-4 border-gray-300 cursor-pointer accent-[#1F65FF]"
                       />
                       <div className="truncate">
-                        <div className="text-xs font-semibold text-gray-900 truncate">{organizationName}</div>
-                        <div className="text-[10px] text-gray-500 truncate">Account: {org.fullName || "Organizer"}</div>
+                        <div className="text-xs font-semibold text-gray-900 truncate">{name}</div>
+                        {org.fullName && org.fullName.trim() !== name && <div className="text-[10px] text-gray-500 truncate">Account: {org.fullName}</div>}
                         <div className="text-[11px] text-gray-500 truncate">{org.email}</div>
                       </div>
                     </div>

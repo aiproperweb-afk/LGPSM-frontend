@@ -24,6 +24,7 @@ import CustomDropdown from "@/components/common/CustomDropdown";
 import Icon from "@/components/icons/Icon";
 import { userService } from "@/services/userService";
 import { matchesEventFilters } from "@/utils/eventFilters";
+import { organizerName } from "@/utils/accountType";
 
 type RowStatus = "Upcoming" | "Ongoing" | "Past" | "Invitation not sent" | "Cancelled";
 
@@ -105,7 +106,7 @@ function toRow(e: RawEvent): EventRow {
     id,
     displayId: formatEventId(id),
     name: e.title || "Untitled event",
-    organizer: org?.profile?.organizationName || "Organisation not set",
+    organizer: organizerName(org),
     categoryId: cat?._id || (typeof e.categoryId === "string" ? e.categoryId : ""),
     category: cat?.name || "—",
     createdAt: e.createdAt,

@@ -130,3 +130,16 @@ test("No of Guests is read whatever way the heading is written, never taken as t
   const again = await parseInviteeSheet(await rowsToSheetFile(parsed.rows, "list.xlsx"), [], expectedColumnsFor({}));
   assert.equal(again.rows[0].guests, "10");
 });
+
+test("\"Club Name\" never replaces the Name column, and a row holding only a serial number is no guest", async () => {
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([
+    ["Sl No.", "Name", "Club Name", "Email", "Mobile", "No of Guests"],
+    [1, "Pia Roy", "River Club", "pia@example.test", "9876543210", 2],
+    [2, "Dev Sen", "", "dev@example.test", "9876543211", 1],
+    [3, "", "", "", "", ""],
+  ]), "Invitees");
+  const parsed = await parseInviteeSheet(new File([XLSX.write(book, { type: "array", bookType: "xlsx" })], "g.xlsx"));
+  assert.deepEqual(parsed.rows.map((r) => r.name), ["Pia Roy", "Dev Sen"]);
+  assert.deepEqual(parsed.problems, []);
+});

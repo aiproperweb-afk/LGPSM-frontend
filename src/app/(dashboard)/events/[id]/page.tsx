@@ -27,6 +27,7 @@ import CardPreviewModal from "@/components/invitees/CardPreviewModal";
 import HorizontalScroll from "@/components/common/HorizontalScroll";
 import { usePageTitle, usePageTitleContext } from "@/context/PageTitleContext";
 import { Skeleton, SkeletonRegion } from "@/components/common/Skeleton";
+import { organizerName } from "@/utils/accountType";
 
 interface EventDetail {
   _id: string;
@@ -279,7 +280,7 @@ export default function EventDetailsPage() {
 
   const categoryName = typeof event.categoryId === "object" ? event.categoryId?.name : "";
   const categoryPill = [categoryName, event.subcategory?.name].filter(Boolean).join(" · ");
-  const organizer = typeof event.organizerId === "object" ? event.organizerId?.profile?.organizationName || "Organisation not set" : "Organisation not set";
+  const organizer = organizerName(event.organizerId);
   const venue = typeof event.location === "string" ? event.location : event.location?.address;
   const delivery = report?.deliverySummary || { SENT: 0, PENDING: 0, FAILED: 0 };
   const cardsDownloaded = !!(event as unknown as { cardsDownloadedAt?: string }).cardsDownloadedAt;
