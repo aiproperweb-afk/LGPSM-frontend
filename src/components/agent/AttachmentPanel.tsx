@@ -3,13 +3,14 @@
 // What to do with a file attached in the Event Assistant. The file goes straight to the platform, with the person's own sign-in: guest lists
 // and pictures are never sent to the assistant or to its AI model.
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import CustomDropdown from "@/components/common/CustomDropdown";
 import { eventService } from "@/services/eventService";
 import { inviteeService, type ImportPreview } from "@/services/inviteeService";
 import { mediaService } from "@/services/mediaService";
+import { sessionService } from "@/services/sessionService";
 import { templateService } from "@/services/templateService";
 import { eventChoices, type EventChoice } from "@/utils/agentChat";
+import { listIdFor, sessionPickHint, sessionPickOptionsFor, type SessionPickOption } from "@/utils/sessionPick";
 
 export type CardUse = "DIGITAL" | "BOTH";
 export interface HeldCard { templateId: string; invitationType: CardUse; fileName: string }
@@ -45,9 +46,10 @@ interface Props {
 export default function AttachmentPanel({ file, kind, creating, defaultEventId, onDone, onHold, onCancel }: Props) {
   const [events, setEvents] = useState<EventChoice[] | null>(null);
   const [target, setTarget] = useState(creating && kind === "image" ? NEW_EVENT : defaultEventId || "");
+  const [sessionsFor, setSessionsFor] = useState<{ target: string; options: SessionPickOption[] } | null>(null);
+  const [sessionId, setSessionId] = useState("");
   const [use, setUse] = useState<CardUse | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const [hasSessions, setHasSessions] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picture, setPicture] = useState<string | null>(null);
@@ -63,6 +65,16 @@ export default function AttachmentPanel({ file, kind, creating, defaultEventId, 
   }, []);
 
   useEffect(() => {
+    if (kind !== "guests" || !target || target === NEW_EVENT) return;
+    let live = true;
+    void sessionService.getSessions(target).then((res) => {
+      if (!live) return;
+      setSessionsFor({ target, options: res.success && Array.isArray(res.data) ? sessionPickOptionsFor(res.data) : [] });
+    });
+    return () => { live = false; };
+  }, [kind, target]);
+
+  useEffect(() => {
     if (kind !== "image") return;
     const url = URL.createObjectURL(file);
     queueMicrotask(() => setPicture(url));
@@ -70,16 +82,17 @@ export default function AttachmentPanel({ file, kind, creating, defaultEventId, 
   }, [file, kind]);
 
   const title = events?.find((e) => e.value === target)?.title ?? "";
-  const choose = (value: string) => { setTarget(value); setPreview(null); setHasSessions(false); setError(null); };
+  const sessionOptions = kind === "guests" && target && target !== NEW_EVENT && sessionsFor?.target === target ? sessionsFor.options : [];
+  const loadingSessions = kind === "guests" && !!target && target !== NEW_EVENT && sessionsFor?.target !== target;
+  const targetListId = listIdFor(sessionOptions, sessionId);
+  const chosenSession = sessionOptions.find((o) => o.id === sessionId)?.name.replace(/ \(same guest list as .*\)$/, "") ?? "";
+  const choose = (value: string) => { setTarget(value); setSessionId(""); setPreview(null); setError(null); };
 
   // the platform reads the file and says what it would add; nothing is written yet
   const check = async () => {
     setBusy(true);
     setError(null);
-    const counts = await eventService.getEventCounts(target);
-    if (!counts.success || !counts.data) { setBusy(false); setError(counts.message || "The event could not be read."); return; }
-    if (counts.data.sessions > 0) { setBusy(false); setHasSessions(true); return; }
-    const res = await inviteeService.importExcel(target, file, undefined, "APPEND", { dryRun: true });
+    const res = await inviteeService.importExcel(target, file, targetListId || undefined, "APPEND", { dryRun: true });
     setBusy(false);
     if (!res.success || !res.data?.preview) { setError(res.message || "This file could not be read."); return; }
     setPreview(res.data.preview);
@@ -88,14 +101,15 @@ export default function AttachmentPanel({ file, kind, creating, defaultEventId, 
   const addGuests = async () => {
     setBusy(true);
     setError(null);
-    const res = await inviteeService.importExcel(target, file, undefined, "APPEND");
+    const res = await inviteeService.importExcel(target, file, targetListId || undefined, "APPEND");
     setBusy(false);
     if (!res.success || !res.data) { setError(res.message || "The guest list could not be imported."); return; }
     const d = res.data;
     const parts = [`${d.imported} guest(s) added`];
     if (d.duplicateCount) parts.push(`${d.duplicateCount} duplicate row(s) skipped`);
     if (d.rejected) parts.push(`${d.rejected} row(s) rejected`);
-    onDone(`Add the guests in ${file.name} to ${title}`, `${parts.join(", ")}. No invitations were sent.`);
+    const where = chosenSession ? `${title} (${chosenSession})` : title;
+    onDone(`Add the guests in ${file.name} to ${where}`, `${parts.join(", ")}. No invitations were sent.`);
   };
 
   const applyImage = async () => {
@@ -150,10 +164,25 @@ export default function AttachmentPanel({ file, kind, creating, defaultEventId, 
         />
       </div>
 
-      {hasSessions && <p className="text-sm text-amber-900">This event has sessions. <Link href={`/events/${target}/invitees`} className="underline font-medium">Upload the file on its Guests page</Link>, where you can choose the session.</p>}
+      {kind === "guests" && sessionOptions.length > 1 && (
+        <div className="space-y-1">
+          <p className="text-sm text-[#15191C]">Add to session</p>
+          <CustomDropdown
+            ariaLabel="Session to add the guests to"
+            value={sessionId}
+            onChange={(val) => { setSessionId(val); setPreview(null); setError(null); }}
+            options={[{ value: "", label: "All sessions (the whole event)" }, ...sessionOptions.map((s) => ({ value: s.id, label: s.name }))]}
+            disabled={busy}
+            portal
+            portalPlacement="top"
+          />
+          <p className="text-xs text-[#6B6B6B]">{sessionPickHint(sessionOptions, sessionId)}</p>
+        </div>
+      )}
+
       {preview && (
         <p className="text-sm text-[#15191C]">
-          {preview.validNew} new guest(s) will be added to {title}.
+          {preview.validNew} new guest(s) will be added to {chosenSession ? `${title} (${chosenSession})` : title}.
           {preview.matchedExistingGuests > 0 && ` ${preview.matchedExistingGuests} are already on the list.`}
           {preview.duplicateRows > 0 && ` ${preview.duplicateRows} repeated row(s) will be skipped.`}
           {preview.rejectedRows > 0 && ` ${preview.rejectedRows} row(s) have errors and will not be added${preview.errors[0] ? ` (row ${preview.errors[0].row}: ${preview.errors[0].error})` : ""}.`}
@@ -166,7 +195,7 @@ export default function AttachmentPanel({ file, kind, creating, defaultEventId, 
       ) : preview ? (
         <button type="button" onClick={() => void addGuests()} disabled={busy || preview.validNew === 0} className={primary}>{busy ? "Adding…" : `Add ${preview.validNew} guest(s)`}</button>
       ) : (
-        <button type="button" onClick={() => void check()} disabled={busy || !target || hasSessions} className={primary}>{busy ? "Checking…" : "Check the file"}</button>
+        <button type="button" onClick={() => void check()} disabled={busy || !target || loadingSessions} className={primary}>{busy ? "Checking…" : loadingSessions ? "Reading sessions…" : "Check the file"}</button>
       )}
     </div>
   );
