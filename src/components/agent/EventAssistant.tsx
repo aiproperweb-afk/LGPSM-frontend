@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import PageHeader from "@/components/common/PageHeader";
-import { agentService, type AgentQuestion, type AgentReply } from "@/services/agentService";
+import { agentService, type AgentQuestion, type AgentReply, type AgentThreadSummary } from "@/services/agentService";
+import ChatHistory from "@/components/agent/ChatHistory";
 import { answersFor, bubbleText, eventPath, finished, isDecision, panelFor, readyToSend, stepMark, stepWords, threadKey } from "@/utils/agentChat";
 import { useAuth } from "@/context/AuthContext";
 
@@ -21,6 +22,8 @@ const optionClass = (on: boolean) =>
   `px-4 py-2.5 rounded-lg border text-sm text-left cursor-pointer transition-colors ${on ? "border-brand-primary bg-[#E5ECFF] text-brand-primary font-semibold" : "border-[#E0E0E0] bg-white text-[#15191C] hover:bg-gray-50"}`;
 const inputClass = "w-full h-[44px] px-3.5 text-sm bg-[#FAFAFA] border border-[#E0E0E0] rounded-md focus:outline-none focus:border-black";
 const primary = "px-5 py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white text-sm font-semibold rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
+
+const bubblesOf = (reply: AgentReply): Bubble[] => (reply.history ?? []).filter((m) => m.role === "user" || m.role === "assistant").map((m) => ({ role: m.role as "user" | "assistant", text: m.content }));
 
 /** The EventQRapp assistant's own mark */
 function AssistantMark({ size = 28 }: { size?: number }) {
@@ -68,6 +71,10 @@ export default function EventAssistant() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(true);
+  const [threads, setThreads] = useState<AgentThreadSummary[] | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  // on a narrow screen the history is opened over the chat
+  const [historyOpen, setHistoryOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -84,7 +91,7 @@ export default function EventAssistant() {
     if (res.ok && !finished(res.reply)) {
       setThreadId(id);
       setReply(res.reply);
-      setBubbles((res.reply.history ?? []).filter((m) => m.role === "user" || m.role === "assistant").map((m) => ({ role: m.role as "user" | "assistant", text: m.content })));
+      setBubbles(bubblesOf(res.reply));
       setError(null);
     } else if (!res.ok && res.status !== 0) {
       remember(null);
@@ -97,6 +104,14 @@ export default function EventAssistant() {
   }, [userId]);
 
   useEffect(() => { if (userId) void restore(); }, [userId, restore]);
+
+  const loadHistory = useCallback(async () => {
+    const list = await agentService.list();
+    setHistoryFailed(list === null);
+    if (list) setThreads(list);
+  }, []);
+  // read on arrival, and again after each reply (a new chat appears, the one just used moves to the top)
+  useEffect(() => { if (userId) queueMicrotask(() => { void loadHistory(); }); }, [userId, reply, loadHistory]);
   useEffect(() => { if (bubbles.length) endRef.current?.scrollIntoView({ block: "end" }); }, [bubbles, reply, busy]);
 
   const take = (res: Awaited<ReturnType<typeof agentService.start>>, said: string) => {
@@ -137,7 +152,25 @@ export default function EventAssistant() {
     box.style.height = `${Math.min(box.scrollHeight, 168)}px`;
   }, [text, bubbles.length]);
 
-  const startOver = () => { remember(null); setThreadId(null); setReply(null); setBubbles([]); setAnswers({}); setError(null); setText(""); };
+  const startOver = () => { remember(null); setThreadId(null); setReply(null); setBubbles([]); setAnswers({}); setError(null); setText(""); setHistoryOpen(false); };
+
+  const openThread = async (id: string) => {
+    setHistoryOpen(false);
+    if (busy || restoring || id === threadId) return;
+    setRestoring(true);
+    const res = await agentService.read(id);
+    setRestoring(false);
+    if (!res.ok) { setError(res.message); return; }
+    setThreadId(id);
+    setReply(res.reply);
+    setBubbles(bubblesOf(res.reply));
+    setAnswers({});
+    setText("");
+    setError(null);
+    remember(finished(res.reply) ? null : id);
+  };
+
+  const history = <ChatHistory threads={threads} failed={historyFailed && !threads} current={threadId} disabled={!!busy || restoring} onOpen={(id) => void openThread(id)} onNew={startOver} />;
 
   const panel = panelFor(reply);
   const questions = reply?.questions ?? [];
@@ -174,11 +207,19 @@ export default function EventAssistant() {
     <>
       <PageHeader
         title="Event Assistant"
-        actions={threadId && panel !== "done" ? (
-          <button type="button" onClick={startOver} disabled={!!busy} className="mr-2 px-3.5 py-2 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap disabled:opacity-50">New chat</button>
-        ) : undefined}
+        actions={(
+          <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="mr-2 px-3.5 py-2 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap lg:hidden">Chat history</button>
+        )}
       />
-      <section aria-label="Event assistant chat" className="relative flex-1 min-h-0 flex flex-col w-full">
+      <div className="relative flex-1 min-h-0 flex w-full">
+      <aside className="hidden lg:block w-64 shrink-0 border-r border-[#E5E7EB] bg-[#FAFBFD]">{history}</aside>
+      {historyOpen && (
+        <div className="absolute inset-0 z-20 flex lg:hidden">
+          <div className="w-72 max-w-[85%] border-r border-[#E5E7EB] bg-white shadow-xl">{history}</div>
+          <button type="button" aria-label="Close chat history" onClick={() => setHistoryOpen(false)} className="flex-1 bg-black/30 cursor-pointer" />
+        </div>
+      )}
+      <section aria-label="Event assistant chat" className="relative flex-1 min-w-0 min-h-0 flex flex-col">
         <div className="flex-1 min-h-0 overflow-y-auto" aria-live="polite">
           {empty ? (
             <div className="min-h-full w-full max-w-3xl mx-auto px-5 py-10 flex flex-col items-center justify-center text-center">
@@ -284,6 +325,7 @@ export default function EventAssistant() {
         </div>
         {!empty && panel !== "done" && <div className="w-full max-w-3xl mx-auto px-5 pt-2 pb-4">{composer}</div>}
       </section>
+      </div>
     </>
   );
 }

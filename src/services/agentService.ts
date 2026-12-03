@@ -51,6 +51,8 @@ export interface AgentReply {
   history?: { role: "user" | "assistant" | "system" | "tool"; content: string }[];
 }
 
+export interface AgentThreadSummary { thread_id: string; title: string; updated_at: string; event_id?: string | null }
+
 export type AgentResult = { ok: true; reply: AgentReply } | { ok: false; message: string; status: number };
 
 const UNREACHABLE = "The event assistant could not be reached. Nothing you typed is lost; please try again in a moment.";
@@ -71,14 +73,17 @@ async function once(path: string, init: RequestInit, token: string | null): Prom
   return fetch(`${AGENT_BASE_URL}${path}`, { ...init, headers: { "Content-Type": "application/json", Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
 }
 
+async function signedFetch(path: string, init: RequestInit): Promise<Response> {
+  const res = await once(path, init, tokenStorage.getAccessToken());
+  if (res.status !== 401) return res;
+  // an expired access token: any signed-in request of the app renews it (and signs out when it cannot)
+  await apiClient("/api/users/profile", { method: "GET", cache: "no-store" }, true);
+  return once(path, init, tokenStorage.getAccessToken());
+}
+
 async function call(path: string, init: RequestInit = {}): Promise<AgentResult> {
   try {
-    let res = await once(path, init, tokenStorage.getAccessToken());
-    if (res.status === 401) {
-      // an expired access token: any signed-in request of the app renews it (and signs out when it cannot)
-      await apiClient("/api/users/profile", { method: "GET", cache: "no-store" }, true);
-      res = await once(path, init, tokenStorage.getAccessToken());
-    }
+    const res = await signedFetch(path, init);
     const body = await res.json().catch(() => null);
     if (!res.ok) return { ok: false, status: res.status, message: agentFailureMessage(res.status, typeof body?.detail === "string" ? body.detail : undefined) };
     return { ok: true, reply: body as AgentReply };
@@ -88,6 +93,16 @@ async function call(path: string, init: RequestInit = {}): Promise<AgentResult> 
 }
 
 export const agentService = {
+  /** the person's saved conversations, newest first; null when they could not be read */
+  list: async (): Promise<AgentThreadSummary[] | null> => {
+    try {
+      const res = await signedFetch("/api/agent/threads", {});
+      const body = res.ok ? await res.json() : null;
+      return Array.isArray(body) ? (body as AgentThreadSummary[]) : null;
+    } catch {
+      return null;
+    }
+  },
   start: (message: string, organizerId?: string) => call("/api/agent/threads", { method: "POST", body: JSON.stringify({ message, ...(organizerId ? { organizer_id: organizerId } : {}) }) }),
   send: (threadId: string, body: { message?: string; answers?: Record<string, string>; organizerId?: string }) =>
     call(`/api/agent/threads/${threadId}/messages`, { method: "POST", body: JSON.stringify({ ...(body.message ? { message: body.message } : {}), ...(body.answers ? { answers: body.answers } : {}), ...(body.organizerId ? { organizer_id: body.organizerId } : {}) }) }),
