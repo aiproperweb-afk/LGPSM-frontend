@@ -4,7 +4,8 @@ import type { AgentQuestion, AgentReply, AgentStep } from "@/services/agentServi
 
 // The approval of a plan, what to change, and whether to try creating again are answered by picking one option, and that is sent at once
 const DECISIONS = new Set(["approval", "edit_request", "execution"]);
-export const isDecision = (q: AgentQuestion): boolean => DECISIONS.has(q.id);
+// A task's Yes or No is one too; when something has to be typed to confirm (deleting an event) it is an ordinary question
+export const isDecision = (q: AgentQuestion): boolean => DECISIONS.has(q.id) || (q.id === "task_confirm" && !q.allow_custom);
 
 /** A round can be sent when every required question has an answer; a decision needs only its own option */
 export function readyToSend(questions: AgentQuestion[], answers: Record<string, string>): boolean {

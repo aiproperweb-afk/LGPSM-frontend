@@ -191,7 +191,7 @@ export default function EventAssistant() {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void say(text); } }}
           maxLength={2000}
-          placeholder={panel === "questions" ? "Or type a message…" : bubbles.length ? "Type a message…" : "Describe the event you want to create…"}
+          placeholder={panel === "questions" ? "Or type a message…" : bubbles.length ? "Type a message…" : "Describe a new event, or what to change…"}
           className="flex-1 min-w-0 resize-none bg-transparent py-2 text-[15px] leading-6 text-[#15191C] placeholder-[#8A8F98] focus:outline-none disabled:opacity-60"
           disabled={!canType}
         />
@@ -234,7 +234,7 @@ export default function EventAssistant() {
                   </button>
                 ))}
               </div>
-              <p className="mt-8 max-w-xl text-xs leading-5 text-[#6B6B6B]">I only create new events. For guests, invitations, payments or changes to an event, I will point you to the right screen.</p>
+              <p className="mt-8 max-w-xl text-xs leading-5 text-[#6B6B6B]">I can create, edit, cancel and delete events, add or remove guests, and add and assign staff. I always ask before changing anything. Passwords, account settings, payments, invoices and sending invitations stay with you.</p>
               {error && <p role="alert" className="mt-4 w-full rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
               <div ref={endRef} />
             </div>
