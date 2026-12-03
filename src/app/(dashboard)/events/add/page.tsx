@@ -3,7 +3,7 @@
 import { forgetEventCounts } from "@/components/EventSubNav";
 import { isStaticTemplate, titleLimitOf } from "@/components/add-event/eventDraft";
 import React, { Suspense, useEffect, useRef, useState } from "react";
-import { createSingleFlight } from "@/utils/singleFlight";
+import { createSingleFlight, keyForAttempt } from "@/utils/singleFlight";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useAlert } from "@/context/AlertContext";
@@ -76,21 +76,21 @@ function AddEventContent() {
     }).finally(() => setTemplateLoading(false));
   }, [hydrated, templateParam, update, categories.loading, categories.categoryOptions]);
 
-  // One key per distinct request: sending the same event again (double click, retry after a lost answer) returns the first result instead
-  // of creating a second event; a changed form is a new request and gets a new key
-  const createAttempt = useRef<{ body: string; key: string } | null>(null);
+  // One key per distinct request: sending the same event again (double click, retry after a lost answer, even after a reload) returns the
+  // first result instead of creating a second event; a changed form is a new request and gets a new key
+  const attemptName = `lgpsm:event-create-attempt:${user?._id || "anonymous"}`;
   const submitFlight = useRef(createSingleFlight());
   const handleSubmit = async (submission: EventWizardSubmit) => {
-    await submitFlight.current.run(() => createFromDraft(submission));
+    await submitFlight.current.run((keepClosed) => createFromDraft(submission, keepClosed));
   };
-  const createFromDraft = async ({ draft, sessionFiles }: EventWizardSubmit) => {
+  const createFromDraft = async ({ draft, sessionFiles }: EventWizardSubmit, keepClosed: () => void) => {
+    let made = false;
     setSubmitting(true);
     setSubmitError(null);
     try {
       const payload = draftToCreatePayload(draft);
-      const body = JSON.stringify(payload);
-      if (createAttempt.current?.body !== body) createAttempt.current = { body, key: crypto.randomUUID() };
-      const res = await eventService.createEvent(payload, createAttempt.current.key);
+      const key = keyForAttempt(window.localStorage, attemptName, JSON.stringify(payload), () => crypto.randomUUID());
+      const res = await eventService.createEvent(payload, key);
       // POST /api/v1/events responds with { eventId, status, createdAt }
       const created = res.data as { eventId?: string } | undefined;
       const createdId = res.success ? created?.eventId : undefined;
@@ -100,20 +100,27 @@ function AddEventContent() {
         return;
       }
 
-      // The event now exists; clear the draft before follow-up requests so a retry cannot create a duplicate
-      createAttempt.current = null;
+      // The event now exists. From here the button stays closed until this page is gone: the sessions and the next page take a moment, and
+      // the filled form is still on screen meanwhile, so a second click there made a second event
+      made = true;
+      keepClosed();
+      window.localStorage.removeItem(attemptName);
       draftState.clearDraft();
 
-      const problems = await persistSessionsAndInvitees(createdId, draft, sessionFiles);
-      forgetEventCounts(createdId); // the tab counts (sessions, guests) are re-read, not shown from before this save
-      if (problems.length > 0) {
-        showAlert(`Event created, but some items were not saved: ${problems.join("; ")}`, "warning");
+      try {
+        const problems = await persistSessionsAndInvitees(createdId, draft, sessionFiles);
+        if (problems.length > 0) {
+          showAlert(`Event created, but some items were not saved: ${problems.join("; ")}`, "warning");
+        }
+      } catch {
+        showAlert("Event created, but its sessions or invitees may not all be saved. Please check them on the event.", "warning");
       }
+      forgetEventCounts(createdId); // the tab counts (sessions, guests) are re-read, not shown from before this save
       router.push(`/events/${createdId}`);
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : "An error occurred while creating the event.");
     } finally {
-      setSubmitting(false);
+      if (!made) setSubmitting(false);
     }
   };
 

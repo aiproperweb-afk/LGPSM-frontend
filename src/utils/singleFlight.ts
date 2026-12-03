@@ -5,7 +5,8 @@
  */
 export interface SingleFlight {
   readonly busy: boolean;
-  run<T>(task: () => Promise<T>): Promise<T | undefined>;
+  /** The task calls `keepBusy` when what it did must never be repeated: the action then stays closed after it finishes */
+  run<T>(task: (keepBusy: () => void) => Promise<T>): Promise<T | undefined>;
 }
 
 export function createSingleFlight(): SingleFlight {
@@ -14,14 +15,35 @@ export function createSingleFlight(): SingleFlight {
     get busy() {
       return busy;
     },
-    async run<T>(task: () => Promise<T>): Promise<T | undefined> {
+    async run<T>(task: (keepBusy: () => void) => Promise<T>): Promise<T | undefined> {
       if (busy) return undefined;
       busy = true;
+      let keep = false;
       try {
-        return await task();
+        return await task(() => { keep = true; });
       } finally {
-        busy = false; // also after a failure, so the user can try again
+        busy = keep; // freed also after a failure, so the user can try again
       }
     },
   };
+}
+
+export interface KeyStore {
+  getItem(name: string): string | null;
+  setItem(name: string, value: string): void;
+  removeItem(name: string): void;
+}
+
+/**
+ * The key that stands for one create request. The very same request keeps its key, even after the page is reloaded (the answer to the
+ * first try may have been lost), so the server returns what it already made. A changed request gets a new key.
+ */
+export function keyForAttempt(store: KeyStore, name: string, body: string, make: () => string): string {
+  try {
+    const saved = JSON.parse(store.getItem(name) || "null") as { body?: string; key?: string } | null;
+    if (saved?.body === body && saved.key) return saved.key;
+  } catch { /* unreadable: a new key */ }
+  const key = make();
+  try { store.setItem(name, JSON.stringify({ body, key })); } catch { /* storage blocked: the key then lasts only this attempt */ }
+  return key;
 }

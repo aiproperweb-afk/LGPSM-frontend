@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createSingleFlight } from "./singleFlight.ts";
+import { createSingleFlight, keyForAttempt } from "./singleFlight.ts";
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -37,4 +37,25 @@ test("after a failure the action can be tried again, and the failure still reach
   await assert.rejects(flight.run(async () => { throw new Error("boom"); }), /boom/);
   assert.equal(flight.busy, false);
   assert.equal(await flight.run(async () => "ok"), "ok");
+});
+
+test("what was created is never created again: the action stays closed after it asks to", async () => {
+  const flight = createSingleFlight();
+  let runs = 0;
+  const create = (keepBusy) => { runs++; keepBusy(); return Promise.resolve("made"); };
+  assert.equal(await flight.run(create), "made");
+  assert.equal(await flight.run(create), undefined);
+  assert.deepEqual([runs, flight.busy], [1, true]);
+});
+
+test("the same request keeps its key across a reload, a changed one gets a new key", () => {
+  const data = new Map();
+  const store = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v), removeItem: (k) => data.delete(k) };
+  let n = 0;
+  const make = () => `key-${++n}`;
+  assert.equal(keyForAttempt(store, "a", "one", make), "key-1");
+  assert.equal(keyForAttempt(store, "a", "one", make), "key-1");
+  assert.equal(keyForAttempt(store, "a", "two", make), "key-2");
+  store.removeItem("a");
+  assert.equal(keyForAttempt(store, "a", "two", make), "key-3");
 });

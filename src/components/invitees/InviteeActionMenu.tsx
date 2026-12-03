@@ -16,7 +16,7 @@ export interface ActionItem {
 }
 
 /** The "Action" dropdown of the invitee list (Figma 195:1145): the working tools that sit beside the main button, only the ones that apply */
-export default function InviteeActionMenu({ items, disabled }: { items: ActionItem[]; disabled?: boolean }) {
+export default function InviteeActionMenu({ items, disabled, label = "Action", small = false }: { items: ActionItem[]; disabled?: boolean; label?: string; small?: boolean }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -30,12 +30,12 @@ export default function InviteeActionMenu({ items, disabled }: { items: ActionIt
   const shown = items.filter((i) => !i.hidden);
   return (
     <div ref={box} className="relative">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)} className="inline-flex items-center justify-center gap-2 px-6 py-[11px] bg-white border border-[#E0E0E0] rounded-lg text-base font-medium text-[#1E2939] hover:bg-gray-50 cursor-pointer disabled:opacity-50">
-        Action
+      <button type="button" aria-haspopup="menu" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)} className={`${small ? "px-3 py-1.5 text-sm" : "px-6 py-[11px] text-base"} inline-flex items-center justify-center gap-2 bg-white border border-[#E0E0E0] rounded-lg font-medium text-[#1E2939] hover:bg-gray-50 cursor-pointer disabled:opacity-50`}>
+        {label}
         <Icon name="events/inv-action-chevron" width={8} height={5} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-30 min-w-[240px] bg-white border border-[#E0E0E0] rounded-lg shadow-lg py-1.5">
+        <div role="menu" className={`absolute ${small ? "left-0" : "right-0"} top-[calc(100%+6px)] z-30 min-w-[240px] bg-white border border-[#E0E0E0] rounded-lg shadow-lg py-1.5`}>
           {shown.map((i) => (
               <button
                 key={i.key}

@@ -1,0 +1,19 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- EventQRapp assistant: a calendar that talks (chat tail), holding QR squares and a spark -->
+  <defs>
+    <linearGradient id="tile" x1="8" y1="4" x2="56" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3D7BFF"/>
+      <stop offset="1" stop-color="#1747C9"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#tile)"/>
+  <path d="M17 14H47C50.866 14 54 17.134 54 21V43C54 46.866 50.866 50 47 50H27L16.2 56.4C15 57.1 13.8 56.3 14 55L14.8 49.5C11.9 48.4 10 45.9 10 43V21C10 17.134 13.134 14 17 14Z" fill="#FFFFFF"/>
+  <rect x="19" y="8" width="5.5" height="12" rx="2.75" fill="#000B2C"/>
+  <rect x="39.5" y="8" width="5.5" height="12" rx="2.75" fill="#000B2C"/>
+  <g stroke="#000B2C" stroke-width="3">
+    <rect x="18.5" y="23.5" width="9" height="9" rx="2"/>
+    <rect x="36.5" y="23.5" width="9" height="9" rx="2"/>
+    <rect x="18.5" y="35.5" width="9" height="9" rx="2"/>
+  </g>
+  <path d="M41 33C42 37.8 43.2 39 48 40C43.2 41 42 42.2 41 47C40 42.2 38.8 41 34 40C38.8 39 40 37.8 41 33Z" fill="#1F65FF"/>
+</svg>

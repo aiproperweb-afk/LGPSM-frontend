@@ -343,6 +343,27 @@ export default function InviteesManagementPage() {
     setInviteePage(1);
   }, [term, sessionFilter, invitationFilter, panelFilters]);
 
+  // Ticking more than a page at once. A session's guests, or the whole event's, are first made the list on screen (search and filters
+  // off), so what is ticked is what is shown, and Delete then means what it says: out of that session, or off the event
+  const showAndSelect = (sessionId: string) => {
+    const session = sessions.find((x) => x._id === sessionId);
+    setSearch("");
+    setInvitationFilter("");
+    setPanelFilters({ cards: "", food: null, rsvp: "", sort: "ANY" });
+    setSessionFilter(sessionId);
+    setSelectedIds(invitees.filter((i) => !session || allowedIn(i, session)).map((i) => i._id));
+  };
+  const selectItems: ActionItem[] = [
+    { key: "page", label: `This page (${visible.length})`, onClick: () => setSelectedIds(visible.map((i) => i._id)), disabled: visible.length === 0 },
+    { key: "shown", label: `All shown by the search or filter (${filteredInvitees.length})`, onClick: () => setSelectedIds(filteredInvitees.map((i) => i._id)), hidden: filteredInvitees.length === invitees.length, disabled: filteredInvitees.length === 0 },
+    ...(sessions.length > 1 ? sessions.map((x) => {
+      const count = invitees.filter((i) => allowedIn(i, x)).length;
+      return { key: `session-${x._id}`, label: `Everyone in ${x.name} (${count})`, onClick: () => showAndSelect(x._id!), disabled: count === 0 };
+    }) : []),
+    { key: "event", label: `Every invitee on the event (${invitees.length})`, onClick: () => showAndSelect("") },
+    { key: "none", label: "Clear selection", onClick: () => setSelectedIds([]), disabled: selectedIds.length === 0 },
+  ];
+
   useEffect(() => {
     if (inviteePage > inviteePageCount) setInviteePage(inviteePageCount);
   }, [inviteePage, inviteePageCount]);
@@ -952,7 +973,7 @@ export default function InviteesManagementPage() {
                     options={eventsOptions.some((o) => o.value === eventId) ? eventsOptions : [{ value: eventId, label: event?.title || "This event" }, ...eventsOptions]}
                   />
                 )}
-                <PlainSelect className="!w-[170px] 2xl:!w-[200px] !max-w-full" ariaLabel="Filter by session" value={sessionFilter} onChange={setSessionFilter} options={sessions.length === 1 ? [{ value: "", label: sessions[0].name }] /* one session is the whole event: its name, not "All" */ : [{ value: "", label: "All Session" }, ...sessions.map((s) => ({ value: s._id!, label: s.name }))]} />
+                <PlainSelect className="!w-[170px] 2xl:!w-[200px] !max-w-full" ariaLabel="Filter by session" value={sessionFilter} onChange={(v) => { setSessionFilter(v); setSelectedIds([]); /* ticks never carry over to guests no longer shown */ }} options={sessions.length === 1 ? [{ value: "", label: sessions[0].name }] /* one session is the whole event: its name, not "All" */ : [{ value: "", label: "All Session" }, ...sessions.map((s) => ({ value: s._id!, label: s.name }))]} />
                 <button type="button" onClick={() => setFiltersOpen(true)} aria-label={`Filter and sorting${activeFilterCount(filtersInForce) ? ` (${activeFilterCount(filtersInForce)} active)` : ""}`} className="relative inline-flex items-center justify-center gap-2 h-[46px] px-4 2xl:px-6 bg-white border border-[#1F65FF] rounded-lg text-base font-semibold text-[#1F65FF] hover:bg-[#EEF3FF] cursor-pointer">
                   <Icon name="events/inv-filter-button" width={22} height={13} />
                   Filter
@@ -994,6 +1015,7 @@ export default function InviteesManagementPage() {
                     Select All
                   </label>
                 )}
+                {!historical && invitees.length > 0 && <InviteeActionMenu small label="Select…" items={selectItems} />}
                 {!historical && selectedIds.length > 0 && (
                   <button type="button" onClick={() => void askRemove(selectedIds, () => setBulkOpen(true))} disabled={bulkDeleting || busy !== null} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium border border-rose-200 text-rose-700 bg-white hover:bg-rose-50 cursor-pointer disabled:opacity-50">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" /></svg>
