@@ -55,6 +55,8 @@ export interface AgentThreadSummary { thread_id: string; title: string; updated_
 
 export type AgentResult = { ok: true; reply: AgentReply } | { ok: false; message: string; status: number };
 
+export const STOPPED = -1;
+
 const UNREACHABLE = "The event assistant could not be reached. Nothing you typed is lost; please try again in a moment.";
 
 /** The words to show for a failure, by what the assistant answered */
@@ -88,6 +90,8 @@ async function call(path: string, init: RequestInit = {}): Promise<AgentResult> 
     if (!res.ok) return { ok: false, status: res.status, message: agentFailureMessage(res.status, typeof body?.detail === "string" ? body.detail : undefined) };
     return { ok: true, reply: body as AgentReply };
   } catch {
+    // stopped by the person: only the waiting ends, the assistant may still be working on it
+    if (init.signal?.aborted) return { ok: false, status: STOPPED, message: "" };
     return { ok: false, status: 0, message: UNREACHABLE };
   }
 }
@@ -103,8 +107,8 @@ export const agentService = {
       return null;
     }
   },
-  start: (message: string, organizerId?: string) => call("/api/agent/threads", { method: "POST", body: JSON.stringify({ message, ...(organizerId ? { organizer_id: organizerId } : {}) }) }),
-  send: (threadId: string, body: { message?: string; answers?: Record<string, string>; organizerId?: string }) =>
-    call(`/api/agent/threads/${threadId}/messages`, { method: "POST", body: JSON.stringify({ ...(body.message ? { message: body.message } : {}), ...(body.answers ? { answers: body.answers } : {}), ...(body.organizerId ? { organizer_id: body.organizerId } : {}) }) }),
+  start: (message: string, organizerId?: string, signal?: AbortSignal) => call("/api/agent/threads", { method: "POST", signal, body: JSON.stringify({ message, ...(organizerId ? { organizer_id: organizerId } : {}) }) }),
+  send: (threadId: string, body: { message?: string; answers?: Record<string, string>; organizerId?: string }, signal?: AbortSignal) =>
+    call(`/api/agent/threads/${threadId}/messages`, { method: "POST", signal, body: JSON.stringify({ ...(body.message ? { message: body.message } : {}), ...(body.answers ? { answers: body.answers } : {}), ...(body.organizerId ? { organizer_id: body.organizerId } : {}) }) }),
   read: (threadId: string) => call(`/api/agent/threads/${threadId}`),
 };

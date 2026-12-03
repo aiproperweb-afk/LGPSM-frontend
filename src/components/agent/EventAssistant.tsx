@@ -4,12 +4,14 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import PageHeader from "@/components/common/PageHeader";
-import { agentService, type AgentQuestion, type AgentReply, type AgentThreadSummary } from "@/services/agentService";
+import { agentService, STOPPED, type AgentQuestion, type AgentReply, type AgentThreadSummary } from "@/services/agentService";
 import ChatHistory from "@/components/agent/ChatHistory";
-import { answersFor, bubbleText, eventPath, finished, isDecision, panelFor, readyToSend, stepMark, stepWords, threadKey } from "@/utils/agentChat";
+import AttachmentPanel, { cardUseWords, putCardOn, type HeldCard } from "@/components/agent/AttachmentPanel";
+import { answersFor, attachmentKind, bubbleText, creatingEvent, eventPath, finished, heldCardNext, isDecision, STOPPED_WAITING, panelFor, readyToSend, stepMark, stepWords, threadKey } from "@/utils/agentChat";
 import { useAuth } from "@/context/AuthContext";
 
 type Bubble = { role: "user" | "assistant"; text: string };
+const heldKey = (userId: string) => `${threadKey(userId)}:card`;
 
 // Starting points shown on an empty conversation; picking one fills the box so it can be changed before sending
 const EXAMPLES = [
@@ -77,6 +79,12 @@ export default function EventAssistant() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [attached, setAttached] = useState<{ file: File; kind: "guests" | "image" } | null>(null);
+  // a card chosen for the event this chat has not created yet
+  const [heldCard, setHeldCard] = useState<HeldCard | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  // the request being waited for, so that Stop can end the wait
+  const waiting = useRef<AbortController | null>(null);
 
   const remember = (id: string | null) => {
     try { if (id) localStorage.setItem(threadKey(userId), id); else localStorage.removeItem(threadKey(userId)); } catch { /* storage may be blocked: the conversation just is not offered again */ }
@@ -105,6 +113,17 @@ export default function EventAssistant() {
 
   useEffect(() => { if (userId) void restore(); }, [userId, restore]);
 
+  const holdCard = useCallback((card: HeldCard | null) => {
+    setHeldCard(card);
+    try { if (card) localStorage.setItem(heldKey(userId), JSON.stringify(card)); else localStorage.removeItem(heldKey(userId)); } catch { /* storage may be blocked */ }
+  }, [userId]);
+  useEffect(() => {
+    if (!userId) return;
+    queueMicrotask(() => {
+      try { setHeldCard(JSON.parse(localStorage.getItem(heldKey(userId)) || "null")); } catch { /* none */ }
+    });
+  }, [userId]);
+
   const loadHistory = useCallback(async () => {
     const list = await agentService.list();
     setHistoryFailed(list === null);
@@ -122,26 +141,70 @@ export default function EventAssistant() {
     setAnswers({});
     setBubbles((b) => [...b, { role: "user", text: said }, { role: "assistant", text: bubbleText(res.reply) }]);
     remember(finished(res.reply) ? null : res.reply.thread_id);
+    if (heldCard) void settleCard(res.reply, heldCard);
     return true;
+  };
+
+  const note = (...lines: Bubble[]) => setBubbles((b) => [...b, ...lines]);
+
+  const settleCard = async (next: AgentReply, card: HeldCard) => {
+    const verdict = heldCardNext(next);
+    if (verdict === "keep") return;
+    holdCard(null);
+    if (verdict === "drop") { note({ role: "assistant", text: `No event was created, so ${card.fileName} was not used. It is saved in Templates.` }); return; }
+    const result = await putCardOn(next.event_id!, card);
+    note({ role: "assistant", text: result.message });
+  };
+
+  /** One request to the assistant, which Stop can stop waiting for */
+  const ask = async (busyText: string, request: (signal: AbortSignal) => ReturnType<typeof agentService.start>) => {
+    const controller = new AbortController();
+    waiting.current = controller;
+    setBusy(busyText);
+    const res = await request(controller.signal);
+    if (waiting.current !== controller) return null; // another chat was opened meanwhile
+    waiting.current = null;
+    setBusy(null);
+    if (!res.ok && res.status === STOPPED) { setError(STOPPED_WAITING); void loadHistory(); return null; }
+    return res;
+  };
+
+  // where the open chat stands on the assistant's side, after a stopped wait or a lost connection
+  const reconnect = async () => {
+    if (!threadId) return;
+    setRestoring(true);
+    const res = await agentService.read(threadId);
+    setRestoring(false);
+    if (!res.ok) { setError(res.message); return; }
+    setReply(res.reply);
+    setBubbles(bubblesOf(res.reply));
+    setAnswers({});
+    setError(null);
+    remember(finished(res.reply) ? null : threadId);
+    if (heldCard) void settleCard(res.reply, heldCard);
+  };
+
+  const attach = (file: File | undefined) => {
+    if (!file) return;
+    const kind = attachmentKind(file);
+    if (!kind) { setError("Attach an Excel guest list (.xlsx or .xls) or a card picture (JPG, PNG or WEBP)."); return; }
+    setError(null);
+    setAttached({ file, kind });
   };
 
   const say = async (message: string) => {
     const clean = message.trim();
     if (!clean || busy) return;
-    setBusy("Working on it…");
-    const res = threadId ? await agentService.send(threadId, { message: clean }) : await agentService.start(clean);
-    setBusy(null);
-    if (take(res, clean)) setText("");
+    const res = await ask("Working on it…", (signal) => (threadId ? agentService.send(threadId, { message: clean }, signal) : agentService.start(clean, undefined, signal)));
+    if (res && take(res, clean) && message === text) setText("");
   };
 
   const answer = async (questions: AgentQuestion[], given: Record<string, string>, busyText = "Working on it…") => {
     if (!threadId || busy) return;
     const sent = answersFor(questions, given);
     const said = questions.filter((q) => sent[q.id]).map((q) => `${q.header}: ${q.options.find((o) => o.value === sent[q.id])?.label ?? sent[q.id]}`).join("\n");
-    setBusy(busyText);
-    const res = await agentService.send(threadId, { answers: sent });
-    setBusy(null);
-    take(res, said);
+    const res = await ask(busyText, (signal) => agentService.send(threadId, { answers: sent }, signal));
+    if (res) take(res, said);
   };
 
   // the message box grows with what is typed, up to a few lines
@@ -152,11 +215,13 @@ export default function EventAssistant() {
     box.style.height = `${Math.min(box.scrollHeight, 168)}px`;
   }, [text, bubbles.length]);
 
-  const startOver = () => { remember(null); setThreadId(null); setReply(null); setBubbles([]); setAnswers({}); setError(null); setText(""); setHistoryOpen(false); };
+  const startOver = () => { remember(null); setAttached(null); holdCard(null); setThreadId(null); setReply(null); setBubbles([]); setAnswers({}); setError(null); setText(""); setHistoryOpen(false); };
 
   const openThread = async (id: string) => {
     setHistoryOpen(false);
     if (busy || restoring || id === threadId) return;
+    setAttached(null);
+    holdCard(null);
     setRestoring(true);
     const res = await agentService.read(id);
     setRestoring(false);
@@ -179,10 +244,34 @@ export default function EventAssistant() {
   const empty = !restoring && bubbles.length === 0;
   const canType = !busy && !restoring;
 
+  // the assistant is waiting for an answer or a decision, which "stop" ends
+  const canStop = !busy && !restoring && (panel === "questions" || panel === "decision");
+
   const composer = (
     <form className="w-full" onSubmit={(e) => { e.preventDefault(); void say(text); }}>
+      {attached && (
+        <AttachmentPanel
+          key={`${attached.file.name}:${attached.file.lastModified}`}
+          file={attached.file}
+          kind={attached.kind}
+          creating={creatingEvent(reply)}
+          defaultEventId={reply?.event_id}
+          onCancel={() => setAttached(null)}
+          onDone={(said, done) => { note({ role: "user", text: said }, { role: "assistant", text: done }); setAttached(null); }}
+          onHold={(card) => { holdCard(card); setAttached(null); }}
+        />
+      )}
+      {heldCard && (
+        <p className="mb-2 px-1 text-xs text-[#15191C] text-left">
+          {heldCard.fileName} ({cardUseWords(heldCard.invitationType)}) will be this event&apos;s card once it is created.{" "}
+          <button type="button" onClick={() => holdCard(null)} className="underline font-medium cursor-pointer">Remove</button>
+        </p>
+      )}
       <div className="flex items-end gap-3 rounded-2xl border border-[#D8DEE9] bg-white pl-5 pr-3 py-3 shadow-[0_6px_24px_rgba(0,11,44,0.07)] transition-colors focus-within:border-brand-primary">
-        <span aria-hidden className="pb-2 font-semibold text-brand-primary select-none">&rsaquo;</span>
+        <input ref={fileRef} type="file" accept=".xlsx,.xls,image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
+        <button type="button" aria-label="Attach an Excel guest list or a card picture" title="Attach an Excel guest list or a card picture" disabled={!canType} onClick={() => fileRef.current?.click()} className="-ml-2 size-10 shrink-0 flex items-center justify-center rounded-xl text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+          <svg aria-hidden className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15.2 7L8.6 13.6a2 2 0 102.8 2.8l6.4-6.6a4 4 0 00-5.6-5.6l-6.4 6.6a6 6 0 108.4 8.4L20.5 13" /></svg>
+        </button>
         <textarea
           ref={inputRef}
           rows={1}
@@ -195,9 +284,19 @@ export default function EventAssistant() {
           className="flex-1 min-w-0 resize-none bg-transparent py-2 text-[15px] leading-6 text-[#15191C] placeholder-[#8A8F98] focus:outline-none disabled:opacity-60"
           disabled={!canType}
         />
-        <button type="submit" aria-label="Send" disabled={!canType || !text.trim()} className="size-10 shrink-0 flex items-center justify-center rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white cursor-pointer disabled:bg-[#E5E9F2] disabled:text-[#9AA3B2] disabled:cursor-not-allowed">
-          <svg aria-hidden className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
-        </button>
+        {canStop && (
+          <button type="button" onClick={() => void say("stop")} className="h-10 shrink-0 px-3.5 rounded-xl border border-[#D0D5DD] bg-white text-sm font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer">Stop</button>
+        )}
+        {busy ? (
+          // keyed apart from Send, so the click that stops cannot submit the form
+          <button key="stop" type="button" aria-label="Stop waiting" title="Stop waiting" onClick={() => waiting.current?.abort()} className="size-10 shrink-0 flex items-center justify-center rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white cursor-pointer">
+            <svg aria-hidden className="size-4" fill="currentColor" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
+          </button>
+        ) : (
+          <button key="send" type="submit" aria-label="Send" disabled={!canType || !text.trim()} className="size-10 shrink-0 flex items-center justify-center rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white cursor-pointer disabled:bg-[#E5E9F2] disabled:text-[#9AA3B2] disabled:cursor-not-allowed">
+            <svg aria-hidden className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 19V5m0 0l-6 6m6-6l6 6" /></svg>
+          </button>
+        )}
       </div>
       <p className="mt-2 px-1 text-xs text-[#6B6B6B] text-center">Enter to send, Shift + Enter for a new line. Nothing is created until you approve the plan.</p>
     </form>
@@ -234,7 +333,7 @@ export default function EventAssistant() {
                   </button>
                 ))}
               </div>
-              <p className="mt-8 max-w-xl text-xs leading-5 text-[#6B6B6B]">I can create, edit, cancel and delete events, add or remove guests, and add and assign staff. I always ask before changing anything. Passwords, account settings, payments, invoices and sending invitations stay with you.</p>
+              <p className="mt-8 max-w-xl text-xs leading-5 text-[#6B6B6B]">I can create, edit, cancel and delete events, add or remove guests, and add and assign staff. Attach an Excel file to add many guests, or a picture to use as the card. I always ask before changing anything. Passwords, account settings, payments, invoices and sending invitations stay with you.</p>
               {error && <p role="alert" className="mt-4 w-full rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
               <div ref={endRef} />
             </div>
@@ -315,7 +414,7 @@ export default function EventAssistant() {
         {error && (
           <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:ml-11">
             {error}{" "}
-            {threadId && <button type="button" onClick={() => { setRestoring(true); void restore(); }} className="underline font-medium cursor-pointer">Reconnect</button>}
+            {threadId && <button type="button" onClick={() => void reconnect()} className="underline font-medium cursor-pointer">Reconnect</button>}
           </p>
         )}
         <div ref={endRef} />

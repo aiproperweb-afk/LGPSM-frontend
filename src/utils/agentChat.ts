@@ -65,3 +65,21 @@ export function bubbleText(reply: AgentReply): string {
   const at = text.lastIndexOf(reply.questions[0].text);
   return at > 0 ? text.slice(0, at).trim() : text;
 }
+
+/** What an attached file is for: a guest list (Excel) or the picture to use as the card; null when it is neither */
+export function attachmentKind(file: { name: string; type?: string }): "guests" | "image" | null {
+  if (/\.(xlsx|xls)$/i.test(file.name)) return "guests";
+  return ["image/png", "image/jpeg", "image/webp"].includes(file.type ?? "") ? "image" : null;
+}
+
+/** An event is being made in this chat: its details are being asked for, or its plan is waiting for a decision */
+export const creatingEvent = (reply: AgentReply | null): boolean =>
+  !!reply && (reply.status === "awaiting_approval" || (reply.status === "needs_input" && reply.intent === "CREATE_EVENT"));
+
+/** A card attached while an event is being made: put it on once the event exists, drop it when nothing will be made, else keep it */
+export function heldCardNext(reply: AgentReply): "apply" | "drop" | "keep" {
+  if (reply.event_id && ["completed", "completed_with_differences", "execution_stopped"].includes(reply.status)) return "apply";
+  return ["rejected", "planning_failed", "max_iterations_reached", "execution_stopped"].includes(reply.status) ? "drop" : "keep";
+}
+
+export const STOPPED_WAITING = "You stopped waiting. The assistant may still finish what you sent, so check where it stands before sending it again.";

@@ -302,7 +302,7 @@ export default function TemplatesPage() {
                 )}
                 {preview.isDraft ? (
                   <p className="text-sm text-[#6B6B6B]">
-                    {isPrivateAdminCard(preview) ? "Your own card: you can use it in Add Event exactly as it is (Digital only). Publish it to share it with all organizers." : "This template is a draft. Publish it before it can be used."}
+                    {isPrivateAdminCard(preview) ? "Your own card: you can use it in Add Event (Digital only, or Print and Digital both with a QR code added). Publish it to share it with all organizers." : "This template is a draft. Publish it before it can be used."}
                   </p>
                 ) : null}
                 <div className="flex flex-wrap gap-3">

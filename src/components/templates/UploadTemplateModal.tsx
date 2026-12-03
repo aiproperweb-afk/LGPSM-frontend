@@ -72,7 +72,7 @@ export default function UploadTemplateModal({ onClose, onCreated, publish = fals
         <form onSubmit={save} noValidate className="px-6 py-5 space-y-5">
           <p className="text-sm text-[#4B4F52]">
             {!shared
-              ? `Upload your finished invitation design. It is the card, sent exactly as it is: nothing is written or added on it, and it works with Digital only. Only you can use it${categories.isOrganizer ? "." : "; to share it with all organizers, publish it from the Templates page."}`
+              ? `Upload your finished invitation design. It is the card, sent exactly as it is: nothing is written on it. It works with Digital only, and with Print and Digital both, where each printed card gets the guest's QR code. Only you can use it${categories.isOrganizer ? "." : "; to share it with all organizers, publish it from the Templates page."}`
               : "Upload a background picture. Like the other templates, each event's own name, date and time and venue are written over the wording already in your picture (the picture around them is kept), and each guest's QR code is added. After saving you check where that wording is, and can mark where the event's logo goes. Pick the event category and subcategory it is for: every organizer can then use it for those events."}
           </p>
           <div>

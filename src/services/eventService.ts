@@ -124,6 +124,7 @@ export interface CreateEventRequest extends EventRequestBase {
 
 export type UpdateEventRequest = Partial<EventRequestBase> & {
   status?: "DRAFT" | "PUBLISHED" | "CANCELLED" | "COMPLETED";
+  invitationType?: "DIGITAL" | "PRINT" | "BOTH";
 };
 
 export const eventService = {

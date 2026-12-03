@@ -61,10 +61,9 @@ export default function SelectTemplateModal({ isOpen, onClose, onSelectTemplate,
   const filterSub = !filterCategory || (!categories.loading && chosenSub && !categories.subcategoryOptionsFor(filterCategory).some((o) => o.value === chosenSub)) ? "" : chosenSub;
   const [pendingId, setPendingId] = useState<string | null>(selectedTemplateId || null);
   const [invitationType, setInvitationType] = useState<InvitationType>(initialType);
-  // Your own uploaded card (a static design) can only be sent: print-ready cards are drawn from the live template, so Print only and Print and
-  // Digital both use the ready templates.
-  const digitalOnly = invitationType === "DIGITAL";
-  const staticBlocked = (t: Template) => !digitalOnly && isStaticTemplate(t.templateData);
+  // Your own uploaded card (a static design) can be sent, and with Print and Digital both it is also printed (each guest's QR code is placed on
+  // it). Print only uses the ready templates.
+  const staticBlocked = (t: Template) => invitationType === "PRINT" && isStaticTemplate(t.templateData);
   const [uploadOpen, setUploadOpen] = useState(false);
   // The app's dialog keyboard support moves focus to the first control when a dialog opens, which here is the category dropdown and
   // shows it with a focus ring as if it were being edited. The window itself takes the focus instead (Tab still reaches every control).
@@ -143,9 +142,9 @@ export default function SelectTemplateModal({ isOpen, onClose, onSelectTemplate,
 
   const handleSave = () => {
     const chosen = templates.find((t) => t._id === pendingId && usable(t) && !staticBlocked(t));
-    // the event's own uploaded card cannot go with Print only or Print and Digital both: a ready template has to be chosen instead
-    if (!digitalOnly && !chosen && templates.some((t) => t._id === selectedTemplateId && isStaticTemplate(t.templateData))) {
-      showAlert("This event uses your own uploaded card, which can't be used with Print only or Print and Digital both. Choose a ready template, or choose Digital only to keep your card.", "error");
+    // the event's own uploaded card cannot go with Print only: a ready template has to be chosen instead
+    if (invitationType === "PRINT" && !chosen && templates.some((t) => t._id === selectedTemplateId && isStaticTemplate(t.templateData))) {
+      showAlert("This event uses your own uploaded card, which can't be used with Print only. Choose a ready template, or choose Digital only or Print and Digital both to keep your card.", "error");
       return;
     }
     if (required && !chosen) return;
@@ -216,8 +215,8 @@ export default function SelectTemplateModal({ isOpen, onClose, onSelectTemplate,
         {/* what the choice means, in plain words, so nobody is surprised later */}
         <div className="mx-6 mt-3 rounded-md border border-[#D6E4FF] bg-[#F5F8FF] px-4 py-3 text-xs text-[#15191C]" role="status" aria-live="polite">
           {invitationType === "DIGITAL" && <>Guests are sent their card by email and WhatsApp. You can use a ready template <b>or upload your own card design</b>.</>}
-          {invitationType === "PRINT" && <><b>Print only:</b> the cards are downloaded as print-ready PDFs and are not sent. Guests are not asked to RSVP or choose food. <b>Your own uploaded card can&apos;t be used</b> with this option, so please choose a ready template. To upload your own card, choose Digital only.</>}
-          {invitationType === "BOTH" && <><b>Print and Digital both:</b> you can send the card to guests and also download print-ready PDFs. <b>Your own uploaded card can&apos;t be used</b> with this option, so please choose a ready template. To upload your own card, choose Digital only.</>}
+          {invitationType === "PRINT" && <><b>Print only:</b> the cards are downloaded as print-ready PDFs and are not sent. Guests are not asked to RSVP or choose food. <b>Your own uploaded card can&apos;t be used</b> with this option, so please choose a ready template. To upload your own card, choose Digital only or Print and Digital both.</>}
+          {invitationType === "BOTH" && <><b>Print and Digital both:</b> you can send the card to guests and also download print-ready PDFs. You can use a ready template or upload your own card design; on your own design, each guest&apos;s QR code is added near the bottom, so keep that area clear.</>}
         </div>
 
         {/* outside the scrolling list, and always there, including when My templates is empty: there is always a way back to All templates */}
@@ -260,7 +259,7 @@ export default function SelectTemplateModal({ isOpen, onClose, onSelectTemplate,
                       >
                         <TemplateThumb imageKey={t.previewImageKey} name={t.name} className="" />
                       </button>
-                      {staticBlocked(t) ? <span className="pointer-events-none absolute left-1 bottom-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">Digital only</span> : !usable(t) ? <span className="pointer-events-none absolute left-1 bottom-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">Other organizer</span> : isStaticTemplate(t.templateData) ? <span className="pointer-events-none absolute left-1 bottom-1 rounded bg-[#1F65FF] px-1.5 py-0.5 text-[10px] text-white">Static card</span> : t.isPublished === false ? <span className="pointer-events-none absolute left-1 bottom-1 rounded bg-amber-600 px-1.5 py-0.5 text-[10px] text-white">Draft</span> : isMine(t) && <span className="pointer-events-none absolute left-1 bottom-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">Own</span>}
+                      {staticBlocked(t) ? <span className="pointer-events-none absolute left-1 bottom-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">Not for print only</span> : !usable(t) ? <span className="pointer-events-none absolute left-1 bottom-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">Other organizer</span> : isStaticTemplate(t.templateData) ? <span className="pointer-events-none absolute left-1 bottom-1 rounded bg-[#1F65FF] px-1.5 py-0.5 text-[10px] text-white">Static card</span> : t.isPublished === false ? <span className="pointer-events-none absolute left-1 bottom-1 rounded bg-amber-600 px-1.5 py-0.5 text-[10px] text-white">Draft</span> : isMine(t) && <span className="pointer-events-none absolute left-1 bottom-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-white">Own</span>}
                       {canDelete(t) && (
                         <>
                           <button type="button" onClick={() => void removeOwn(t)} aria-label={`Delete ${t.name}`} title="Delete this template" className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-white/95 text-rose-600 shadow hover:bg-rose-50 cursor-pointer">
@@ -278,7 +277,7 @@ export default function SelectTemplateModal({ isOpen, onClose, onSelectTemplate,
 
         <div className="px-6 py-4 border-t border-[#E5E5E5] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 min-w-0 text-xs text-[#4B4F52]">
-            <button type="button" onClick={() => setUploadOpen(true)} disabled={!digitalOnly} title={digitalOnly ? undefined : "Your own card can be uploaded only when Invitation Type is Digital only"} className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1F65FF] hover:underline cursor-pointer disabled:text-[#9CA3AF] disabled:no-underline disabled:cursor-not-allowed">
+            <button type="button" onClick={() => setUploadOpen(true)} disabled={invitationType === "PRINT"} title={invitationType === "PRINT" ? "Your own card can't be used with Print only" : undefined} className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1F65FF] hover:underline cursor-pointer disabled:text-[#9CA3AF] disabled:no-underline disabled:cursor-not-allowed">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" /></svg>
               Upload your own template
             </button>

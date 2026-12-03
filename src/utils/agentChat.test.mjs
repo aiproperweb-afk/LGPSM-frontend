@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isDecision, readyToSend, answersFor, panelFor, finished, threadKey, eventPath, bubbleText } from "./agentChat.ts";
+import { isDecision, readyToSend, answersFor, panelFor, finished, threadKey, eventPath, bubbleText, attachmentKind, creatingEvent, heldCardNext } from "./agentChat.ts";
 
 const q = (id, required = true, type = "text") => ({ id, header: id, text: id, type, options: [], allow_custom: true, required });
 const reply = (status, extra = {}) => ({ thread_id: "t", status, reply: "", missing_fields: [], questions: [], collected: {}, restricted: [], ...extra });
@@ -51,4 +51,19 @@ test("the bubble stops where the questions, which are drawn as controls, begin",
   const decide = reply("awaiting_approval", { questions: [{ ...q("approval"), text: "Do you approve version 1 of this plan?" }], reply: "Here is your plan\n- Event name: X\n\nDo you approve version 1 of this plan?\n   Options: Approve | Edit | Reject" });
   assert.equal(bubbleText(decide), "Here is your plan\n- Event name: X");
   assert.equal(bubbleText(reply("completed", { reply: "Your event is created." })), "Your event is created.");
+});
+
+test("an attached file is a guest list, a card picture, or neither", () => {
+  assert.equal(attachmentKind({ name: "guests.XLSX", type: "" }), "guests");
+  assert.equal(attachmentKind({ name: "card.png", type: "image/png" }), "image");
+  assert.equal(attachmentKind({ name: "card.pdf", type: "application/pdf" }), null);
+});
+
+test("a card held for a new event waits until the event exists", () => {
+  assert.equal(creatingEvent({ status: "needs_input", intent: "CREATE_EVENT" }), true);
+  assert.equal(creatingEvent({ status: "needs_input", intent: "UPDATE_EVENT" }), false);
+  assert.equal(heldCardNext({ status: "needs_input" }), "keep");
+  assert.equal(heldCardNext({ status: "completed", event_id: "e1" }), "apply");
+  assert.equal(heldCardNext({ status: "execution_stopped", event_id: null }), "drop");
+  assert.equal(heldCardNext({ status: "rejected" }), "drop");
 });
