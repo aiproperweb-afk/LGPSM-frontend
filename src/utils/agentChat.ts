@@ -83,3 +83,20 @@ export function heldCardNext(reply: AgentReply): "apply" | "drop" | "keep" {
 }
 
 export const STOPPED_WAITING = "You stopped waiting. The assistant may still finish what you sent, so check where it stands before sending it again.";
+
+export interface EventChoice { value: string; title: string; label: string }
+
+/** The events a file can be put on, from what `GET /api/v1/events` answers (a plain list): cancelled and finished ones are left out */
+export function eventChoices(data: unknown): EventChoice[] {
+  if (!Array.isArray(data)) return [];
+  return (data as { _id?: string; id?: string; title?: string; status?: string; schedule?: { start?: string } }[])
+    .filter((e) => !["cancelled", "completed"].includes(String(e.status).toLowerCase()))
+    .map((e) => {
+      const title = e.title || "Untitled event";
+      const start = new Date(e.schedule?.start ?? "");
+      // the date tells apart events that share a name
+      const day = Number.isNaN(start.getTime()) ? "" : start.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+      return { value: String(e._id || e.id || ""), title, label: day ? `${title} · ${day}` : title };
+    })
+    .filter((e) => e.value);
+}

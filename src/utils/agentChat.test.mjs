@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isDecision, readyToSend, answersFor, panelFor, finished, threadKey, eventPath, bubbleText, attachmentKind, creatingEvent, heldCardNext } from "./agentChat.ts";
+import { isDecision, readyToSend, answersFor, panelFor, finished, threadKey, eventPath, bubbleText, attachmentKind, creatingEvent, heldCardNext, eventChoices } from "./agentChat.ts";
 
 const q = (id, required = true, type = "text") => ({ id, header: id, text: id, type, options: [], allow_custom: true, required });
 const reply = (status, extra = {}) => ({ thread_id: "t", status, reply: "", missing_fields: [], questions: [], collected: {}, restricted: [], ...extra });
@@ -66,4 +66,18 @@ test("a card held for a new event waits until the event exists", () => {
   assert.equal(heldCardNext({ status: "completed", event_id: "e1" }), "apply");
   assert.equal(heldCardNext({ status: "execution_stopped", event_id: null }), "drop");
   assert.equal(heldCardNext({ status: "rejected" }), "drop");
+});
+
+test("the events offered for a file come from the server's plain list, without cancelled or finished ones", () => {
+  const list = [
+    { _id: "a", title: "Soil Summit", status: "PUBLISHED", schedule: { start: "2031-03-02T04:30:00.000Z" } },
+    { id: "b", title: "Draft", status: "DRAFT" },
+    { _id: "c", title: "Gone", status: "CANCELLED" },
+    { _id: "d", title: "Over", status: "completed" },
+  ];
+  const choices = eventChoices(list);
+  assert.deepEqual(choices.map((e) => e.value), ["a", "b"]);
+  assert.match(choices[0].label, /^Soil Summit · .*2031$/);
+  assert.equal(choices[1].label, "Draft");
+  assert.deepEqual(eventChoices(undefined), []);
 });

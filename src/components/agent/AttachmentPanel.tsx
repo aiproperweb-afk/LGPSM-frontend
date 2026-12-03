@@ -4,10 +4,12 @@
 // and pictures are never sent to the assistant or to its AI model.
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { eventService, type EventData } from "@/services/eventService";
+import CustomDropdown from "@/components/common/CustomDropdown";
+import { eventService } from "@/services/eventService";
 import { inviteeService, type ImportPreview } from "@/services/inviteeService";
 import { mediaService } from "@/services/mediaService";
 import { templateService } from "@/services/templateService";
+import { eventChoices, type EventChoice } from "@/utils/agentChat";
 
 export type CardUse = "DIGITAL" | "BOTH";
 export interface HeldCard { templateId: string; invitationType: CardUse; fileName: string }
@@ -18,9 +20,6 @@ const NEW_EVENT = "new";
 
 const primary = "px-4 py-2 bg-brand-primary hover:bg-brand-primary-hover text-white text-sm font-semibold rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
 const secondary = "px-4 py-2 border border-[#D0D5DD] bg-white text-sm font-semibold rounded-md cursor-pointer hover:bg-gray-50 disabled:opacity-50";
-
-const idOf = (event: EventData) => String(event._id || event.id);
-const open = (event: EventData) => !["cancelled", "completed"].includes(String(event.status).toLowerCase());
 
 /** Puts an uploaded design on an event as its card */
 export async function putCardOn(eventId: string, card: HeldCard): Promise<{ ok: boolean; message: string }> {
@@ -44,7 +43,7 @@ interface Props {
 }
 
 export default function AttachmentPanel({ file, kind, creating, defaultEventId, onDone, onHold, onCancel }: Props) {
-  const [events, setEvents] = useState<EventData[] | null>(null);
+  const [events, setEvents] = useState<EventChoice[] | null>(null);
   const [target, setTarget] = useState(creating && kind === "image" ? NEW_EVENT : defaultEventId || "");
   const [use, setUse] = useState<CardUse | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -57,7 +56,7 @@ export default function AttachmentPanel({ file, kind, creating, defaultEventId, 
     let live = true;
     void eventService.getEvents().then((res) => {
       if (!live) return;
-      setEvents(res.success && res.data ? (res.data.events ?? []).filter(open) : []);
+      setEvents(res.success ? eventChoices(res.data) : []);
       if (!res.success) setError(res.message || "Your events could not be read.");
     });
     return () => { live = false; };
@@ -70,8 +69,7 @@ export default function AttachmentPanel({ file, kind, creating, defaultEventId, 
     return () => URL.revokeObjectURL(url);
   }, [file, kind]);
 
-  const event = events?.find((e) => idOf(e) === target);
-  const title = event?.title ?? "";
+  const title = events?.find((e) => e.value === target)?.title ?? "";
   const choose = (value: string) => { setTarget(value); setPreview(null); setHasSessions(false); setError(null); };
 
   // the platform reads the file and says what it would add; nothing is written yet
@@ -136,14 +134,21 @@ export default function AttachmentPanel({ file, kind, creating, defaultEventId, 
         </fieldset>
       )}
 
-      <label className="block space-y-1 text-sm text-[#15191C]">
-        {kind === "guests" ? "Add these guests to" : "Use it for"}
-        <select value={target} onChange={(e) => choose(e.target.value)} disabled={busy || !events} className="block w-full h-[40px] px-3 text-sm bg-white border border-[#E0E0E0] rounded-md">
-          <option value="">{events ? "Choose an event" : "Reading your events…"}</option>
-          {kind === "image" && <option value={NEW_EVENT}>The event I create in this chat</option>}
-          {events?.map((e) => <option key={idOf(e)} value={idOf(e)}>{e.title}</option>)}
-        </select>
-      </label>
+      <div className="space-y-1">
+        <p className="text-sm text-[#15191C]">{kind === "guests" ? "Add these guests to" : "Use it for"}</p>
+        {/* the box sits at the foot of the screen, so the list opens upwards, outside the panel's own scrolling */}
+        <CustomDropdown
+          ariaLabel={kind === "guests" ? "Event to add the guests to" : "Event to use the card for"}
+          value={target}
+          onChange={choose}
+          options={[...(kind === "image" ? [{ value: NEW_EVENT, label: "The event I create in this chat" }] : []), ...(events ?? [])]}
+          placeholder={events ? "Choose an event" : "Reading your events…"}
+          emptyMessage={events ? "You have no open events" : "Reading your events…"}
+          disabled={busy}
+          portal
+          portalPlacement="top"
+        />
+      </div>
 
       {hasSessions && <p className="text-sm text-amber-900">This event has sessions. <Link href={`/events/${target}/invitees`} className="underline font-medium">Upload the file on its Guests page</Link>, where you can choose the session.</p>}
       {preview && (
