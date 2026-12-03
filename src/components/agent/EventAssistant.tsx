@@ -191,7 +191,7 @@ export default function EventAssistant() {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void say(text); } }}
           maxLength={2000}
-          placeholder={panel === "questions" ? "Or type a message…" : "Describe the event you want to create…"}
+          placeholder={panel === "questions" ? "Or type a message…" : bubbles.length ? "Type a message…" : "Describe the event you want to create…"}
           className="flex-1 min-w-0 resize-none bg-transparent py-2 text-[15px] leading-6 text-[#15191C] placeholder-[#8A8F98] focus:outline-none disabled:opacity-60"
           disabled={!canType}
         />
@@ -212,11 +212,10 @@ export default function EventAssistant() {
         )}
       />
       <div className="relative flex-1 min-h-0 flex w-full">
-      <aside className="hidden lg:block w-64 shrink-0 border-r border-[#E5E7EB] bg-[#FAFBFD]">{history}</aside>
       {historyOpen && (
         <div className="absolute inset-0 z-20 flex lg:hidden">
-          <div className="w-72 max-w-[85%] border-r border-[#E5E7EB] bg-white shadow-xl">{history}</div>
           <button type="button" aria-label="Close chat history" onClick={() => setHistoryOpen(false)} className="flex-1 bg-black/30 cursor-pointer" />
+          <div className="w-72 max-w-[85%] border-l border-[#E5E7EB] bg-white shadow-xl">{history}</div>
         </div>
       )}
       <section aria-label="Event assistant chat" className="relative flex-1 min-w-0 min-h-0 flex flex-col">
@@ -323,8 +322,10 @@ export default function EventAssistant() {
             </div>
           )}
         </div>
-        {!empty && panel !== "done" && <div className="w-full max-w-3xl mx-auto px-5 pt-2 pb-4">{composer}</div>}
+        {/* every chat can be continued, also one that has already created its event */}
+        {!empty && <div className="w-full max-w-3xl mx-auto px-5 pt-2 pb-4">{composer}</div>}
       </section>
+      <aside className="hidden lg:block w-64 shrink-0 border-l border-[#E5E7EB] bg-[#FAFBFD]">{history}</aside>
       </div>
     </>
   );
