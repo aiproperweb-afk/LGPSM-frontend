@@ -7,7 +7,7 @@ import PageHeader from "@/components/common/PageHeader";
 import { agentService, STOPPED, type AgentQuestion, type AgentReply, type AgentThreadSummary } from "@/services/agentService";
 import ChatHistory from "@/components/agent/ChatHistory";
 import AttachmentPanel, { cardUseWords, putCardOn, type HeldCard } from "@/components/agent/AttachmentPanel";
-import { answersFor, attachmentKind, bubbleText, creatingEvent, eventPath, finished, heldCardNext, isDecision, STOPPED_WAITING, panelFor, readyToSend, stepMark, stepWords, threadKey } from "@/utils/agentChat";
+import { answersFor, attachmentKind, bubbleText, cleanHistoryAssistantText, creatingEvent, eventPath, executingSubtextsFor, finished, heldCardNext, isDecision, STOPPED_WAITING, panelFor, readyToSend, stepMark, stepWords, threadKey } from "@/utils/agentChat";
 import { useAuth } from "@/context/AuthContext";
 
 type Bubble = { role: "user" | "assistant"; text: string };
@@ -25,7 +25,38 @@ const optionClass = (on: boolean) =>
 const inputClass = "w-full h-[44px] px-3.5 text-sm bg-[#FAFAFA] border border-[#E0E0E0] rounded-md focus:outline-none focus:border-black";
 const primary = "px-5 py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white text-sm font-semibold rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
 
-const bubblesOf = (reply: AgentReply): Bubble[] => (reply.history ?? []).filter((m) => m.role === "user" || m.role === "assistant").map((m) => ({ role: m.role as "user" | "assistant", text: m.content }));
+const bubblesOf = (reply: AgentReply): Bubble[] =>
+  (reply.history ?? [])
+    .filter((m) => m.role === "user" || m.role === "assistant")
+    .map((m) => ({
+      role: m.role as "user" | "assistant",
+      text: m.role === "assistant" ? cleanHistoryAssistantText(m.content) : m.content,
+    }));
+
+/** Live task progress indicator with rotating task-related subtexts (no code). */
+function ExecutingStatus({ label, subtexts }: { label: string; subtexts: string[] }) {
+  const [idx, setIdx] = useState(0);
+  useEffect(() => {
+    if (subtexts.length <= 1) return;
+    const timer = setInterval(() => setIdx((i) => (i + 1) % subtexts.length), 1800);
+    return () => clearInterval(timer);
+  }, [subtexts]);
+  const subtext = subtexts[idx % Math.max(1, subtexts.length)] || "";
+  return (
+    <div role="status" className="flex items-start gap-4 text-[#15191C]">
+      <AssistantMark />
+      <div className="min-w-0 pt-0.5 space-y-1">
+        <p className="text-[15px] font-medium leading-6">{label}</p>
+        {subtext && (
+          <p className="flex items-center gap-2 text-xs text-[#6B6B6B]">
+            <span aria-hidden className="size-2 rounded-full bg-brand-primary animate-pulse shrink-0" />
+            <span>{subtext}</span>
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** The EventQRapp assistant's own mark */
 function AssistantMark({ size = 28 }: { size?: number }) {
@@ -62,7 +93,7 @@ function QuestionField({ q, value, onChange, disabled }: { q: AgentQuestion; val
   );
 }
 
-export default function EventAssistant() {
+export default function EventAssistant({ embedded = false, onClose }: { embedded?: boolean; onClose?: () => void } = {}) {
   const { user } = useAuth();
   const userId = user?._id || "";
   const [threadId, setThreadId] = useState<string | null>(null);
@@ -70,7 +101,8 @@ export default function EventAssistant() {
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [text, setText] = useState("");
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ label: string; subtexts: string[] } | null>(null);
+  const inFlightRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(true);
   const [threads, setThreads] = useState<AgentThreadSummary[] | null>(null);
@@ -157,16 +189,24 @@ export default function EventAssistant() {
   };
 
   /** One request to the assistant, which Stop can stop waiting for */
-  const ask = async (busyText: string, request: (signal: AbortSignal) => ReturnType<typeof agentService.start>) => {
+  const ask = async (busyText: string, subtexts: string[], request: (signal: AbortSignal) => ReturnType<typeof agentService.start>) => {
+    if (inFlightRef.current) return null;
+    inFlightRef.current = true;
     const controller = new AbortController();
     waiting.current = controller;
-    setBusy(busyText);
-    const res = await request(controller.signal);
-    if (waiting.current !== controller) return null; // another chat was opened meanwhile
-    waiting.current = null;
-    setBusy(null);
-    if (!res.ok && res.status === STOPPED) { setError(STOPPED_WAITING); void loadHistory(); return null; }
-    return res;
+    setBusy({ label: busyText, subtexts });
+    try {
+      const res = await request(controller.signal);
+      if (waiting.current !== controller) return null; // another chat was opened meanwhile
+      if (!res.ok && res.status === STOPPED) { setError(STOPPED_WAITING); void loadHistory(); return null; }
+      return res;
+    } finally {
+      if (waiting.current === controller) {
+        waiting.current = null;
+        setBusy(null);
+      }
+      inFlightRef.current = false;
+    }
   };
 
   // where the open chat stands on the assistant's side, after a stopped wait or a lost connection
@@ -185,7 +225,7 @@ export default function EventAssistant() {
   };
 
   const attach = (file: File | undefined) => {
-    if (!file) return;
+    if (!file || inFlightRef.current || busy) return;
     const kind = attachmentKind(file);
     if (!kind) { setError("Attach an Excel guest list (.xlsx or .xls) or a card picture (JPG, PNG or WEBP)."); return; }
     setError(null);
@@ -194,16 +234,20 @@ export default function EventAssistant() {
 
   const say = async (message: string) => {
     const clean = message.trim();
-    if (!clean || busy) return;
-    const res = await ask("Working on it…", (signal) => (threadId ? agentService.send(threadId, { message: clean }, signal) : agentService.start(clean, undefined, signal)));
+    if (!clean || busy || inFlightRef.current || attached) return;
+    const res = await ask(
+      "Working on your request…",
+      executingSubtextsFor("message", clean),
+      (signal) => (threadId ? agentService.send(threadId, { message: clean }, signal) : agentService.start(clean, undefined, signal))
+    );
     if (res && take(res, clean) && message === text) setText("");
   };
 
-  const answer = async (questions: AgentQuestion[], given: Record<string, string>, busyText = "Working on it…") => {
-    if (!threadId || busy) return;
+  const answer = async (questions: AgentQuestion[], given: Record<string, string>, busyText = "Updating your plan…", kind: "approve" | "retry" | "answer" = "answer") => {
+    if (!threadId || busy || inFlightRef.current || attached) return;
     const sent = answersFor(questions, given);
     const said = questions.filter((q) => sent[q.id]).map((q) => `${q.header}: ${q.options.find((o) => o.value === sent[q.id])?.label ?? sent[q.id]}`).join("\n");
-    const res = await ask(busyText, (signal) => agentService.send(threadId, { answers: sent }, signal));
+    const res = await ask(busyText, executingSubtextsFor(kind), (signal) => agentService.send(threadId, { answers: sent }, signal));
     if (res) take(res, said);
   };
 
@@ -242,10 +286,10 @@ export default function EventAssistant() {
   const decision = questions.length === 1 && isDecision(questions[0]) ? questions[0] : null;
 
   const empty = !restoring && bubbles.length === 0;
-  const canType = !busy && !restoring;
+  const canType = !busy && !restoring && !attached;
 
   // the assistant is waiting for an answer or a decision, which "stop" ends
-  const canStop = !busy && !restoring && (panel === "questions" || panel === "decision");
+  const canStop = !busy && !restoring && !attached && (panel === "questions" || panel === "decision");
 
   const composer = (
     <form className="w-full" onSubmit={(e) => { e.preventDefault(); void say(text); }}>
@@ -257,7 +301,17 @@ export default function EventAssistant() {
           creating={creatingEvent(reply)}
           defaultEventId={reply?.event_id}
           onCancel={() => setAttached(null)}
-          onDone={(said, done) => { note({ role: "user", text: said }, { role: "assistant", text: done }); setAttached(null); }}
+          onDone={(said, done) => {
+            note({ role: "user", text: said }, { role: "assistant", text: done });
+            setAttached(null);
+            setAnswers({});
+            // If a non-create-event form (like add-invitee) was open when the user attached an Excel list, dismiss it cleanly
+            if (reply?.status === "needs_input" && reply?.intent !== "CREATE_EVENT") {
+              setReply((prev) => (prev ? { ...prev, status: "general_query_handled", questions: [] } : null));
+              setThreadId(null);
+              remember(null);
+            }
+          }}
           onHold={(card) => { holdCard(card); setAttached(null); }}
         />
       )}
@@ -275,12 +329,12 @@ export default function EventAssistant() {
         <textarea
           ref={inputRef}
           rows={1}
-          aria-label="Message to the event assistant"
+          aria-label="Message to Eventron"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void say(text); } }}
           maxLength={2000}
-          placeholder={panel === "questions" ? "Or type a message…" : bubbles.length ? "Type a message…" : "Describe a new event, or what to change…"}
+          placeholder={panel === "questions" ? "Or tell Eventron in your own words…" : bubbles.length ? "Message Eventron…" : "Ask Eventron to create an event, add guests, or manage sessions…"}
           className="flex-1 min-w-0 resize-none bg-transparent py-2 text-[15px] leading-6 text-[#15191C] placeholder-[#8A8F98] focus:outline-none disabled:opacity-60"
           disabled={!canType}
         />
@@ -304,26 +358,46 @@ export default function EventAssistant() {
 
   return (
     <>
-      <PageHeader
-        title="Event Assistant"
-        actions={(
-          <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="mr-2 px-3.5 py-2 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap lg:hidden">Chat history</button>
-        )}
-      />
+      {embedded ? (
+        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#E5E7EB] bg-white shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AssistantMark size={28} />
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-[#000B2C] truncate">Eventron</h2>
+              <p className="text-[11px] text-[#6B6B6B] truncate">EventQRApp AI Agent</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="px-3 py-1.5 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap">Chat history</button>
+            {onClose && (
+              <button type="button" onClick={onClose} aria-label="Close Eventron" className="size-8 flex items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 cursor-pointer">
+                <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <PageHeader
+          title="Eventron"
+          actions={(
+            <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="mr-2 px-3.5 py-2 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap lg:hidden">Chat history</button>
+          )}
+        />
+      )}
       <div className="relative flex-1 min-h-0 flex w-full">
       {historyOpen && (
-        <div className="absolute inset-0 z-20 flex lg:hidden">
+        <div className={`absolute inset-0 z-20 flex ${embedded ? "" : "lg:hidden"}`}>
           <button type="button" aria-label="Close chat history" onClick={() => setHistoryOpen(false)} className="flex-1 bg-black/30 cursor-pointer" />
           <div className="w-72 max-w-[85%] border-l border-[#E5E7EB] bg-white shadow-xl">{history}</div>
         </div>
       )}
-      <section aria-label="Event assistant chat" className="relative flex-1 min-w-0 min-h-0 flex flex-col">
+      <section aria-label="Eventron chat" className="relative flex-1 min-w-0 min-h-0 flex flex-col">
         <div className="flex-1 min-h-0 overflow-y-auto" aria-live="polite">
           {empty ? (
             <div className="min-h-full w-full max-w-3xl mx-auto px-5 py-10 flex flex-col items-center justify-center text-center">
               <AssistantMark size={76} />
-              <h2 className="mt-6 text-2xl sm:text-[32px] sm:leading-tight font-semibold text-[#000B2C]">What event shall we create?</h2>
-              <p className="mt-3 max-w-xl text-[15px] leading-7 text-[#4B4F52]">Describe it in your own words. I will ask for whatever is missing, show you the plan, and create the event only after you approve it.</p>
+              <h2 className="mt-6 text-2xl sm:text-[32px] sm:leading-tight font-semibold text-[#000B2C]">Hi, I&apos;m Eventron</h2>
+              <p className="mt-3 max-w-xl text-[15px] leading-7 text-[#4B4F52]">Your EventQRApp assistant. Describe what you need in your own words — I&apos;ll ask for any missing details, show you the plan, and only create or update things after you approve.</p>
               <div className="mt-8 w-full">{composer}</div>
               <div className="mt-8 w-full grid gap-3 sm:grid-cols-3 text-left">
                 {EXAMPLES.map((example) => (
@@ -348,24 +422,30 @@ export default function EventAssistant() {
               ) : (
                 <div key={i} className="flex items-start gap-4">
                   <AssistantMark />
-                  <p className="min-w-0 flex-1 whitespace-pre-wrap break-words pt-0.5 text-[15px] leading-7 text-[#15191C]"><span className="sr-only">Assistant: </span>{b.text}</p>
+                  <p className="min-w-0 flex-1 whitespace-pre-wrap break-words pt-0.5 text-[15px] leading-7 text-[#15191C]"><span className="sr-only">Eventron: </span>{b.text}</p>
                 </div>
               ))}
 
-        {panel === "questions" && !decision && (
+        {panel === "questions" && !decision && !attached && (
           <form
-            className="rounded-xl border border-[#E5E7EB] bg-white p-5 sm:p-6 space-y-6 sm:ml-11"
+            className="rounded-xl border border-[#E5E7EB] bg-white p-5 sm:p-6 space-y-5 sm:ml-11"
             onSubmit={(e) => { e.preventDefault(); if (readyToSend(questions, answers)) void answer(questions, answers); }}
           >
             {Object.keys(reply?.collected ?? {}).length > 0 && (
-              <p className="text-xs text-[#6B6B6B]">So far I have: {Object.entries(reply!.collected).map(([k, v]) => `${k}: ${v}`).join("; ")}</p>
+              <p className="rounded-lg bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 py-2 text-xs text-[#4B4F52]">
+                <span className="font-medium text-[#15191C]">Details noted so far:</span>{" "}
+                {Object.entries(reply!.collected).map(([k, v]) => `${k}: ${v}`).join(" · ")}
+              </p>
             )}
             {questions.map((q) => <QuestionField key={q.id} q={q} value={answers[q.id] ?? ""} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} disabled={!!busy} />)}
-            <button type="submit" disabled={!!busy || !readyToSend(questions, answers)} className={primary}>Send answers</button>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p className="text-xs text-[#6B6B6B]">Pick an option, type your answer, or use the paperclip below to attach a file.</p>
+              <button type="submit" disabled={!!busy || !readyToSend(questions, answers)} className={primary}>Continue</button>
+            </div>
           </form>
         )}
 
-        {(panel === "decision" || panel === "paused" || (panel === "questions" && decision)) && decision && (
+        {(panel === "decision" || panel === "paused" || (panel === "questions" && decision)) && decision && !attached && (
           <div className="rounded-xl border border-brand-primary/30 bg-[#F4F7FF] p-5 sm:p-6 space-y-4 sm:ml-11">
             <p className="text-sm font-medium text-[#15191C]">{decision.text}</p>
             <div className="flex flex-wrap gap-2">
@@ -374,7 +454,12 @@ export default function EventAssistant() {
                   key={o.value}
                   type="button"
                   disabled={!!busy}
-                  onClick={() => void answer([decision], { [decision.id]: o.value }, o.label === "Approve" ? "Creating your event…" : o.label === "Try again" ? "Trying again…" : "Working on it…")}
+                  onClick={() => void answer(
+                    [decision],
+                    { [decision.id]: o.value },
+                    o.label === "Approve" ? "Creating your event…" : o.label === "Try again" ? "Retrying remaining steps…" : "Updating your request…",
+                    o.label === "Approve" ? "approve" : o.label === "Try again" ? "retry" : "answer"
+                  )}
                   className={o.label === "Approve" || o.label === "Try again" ? primary : "px-5 py-2.5 border border-[#D0D5DD] bg-white text-sm font-semibold rounded-md cursor-pointer hover:bg-gray-50 disabled:opacity-50"}
                 >{o.label}</button>
               ))}
@@ -396,7 +481,7 @@ export default function EventAssistant() {
 
         {panel === "done" && (
           <div className="flex flex-wrap items-center gap-3 sm:ml-11">
-            {reply?.event_id && <Link href={eventPath(reply.event_id)} className={`${primary} inline-block`}>Open the event</Link>}
+            {reply?.event_id && <Link href={eventPath(reply.event_id)} onClick={onClose} className={`${primary} inline-block`}>Open the event</Link>}
             <button type="button" onClick={startOver} className="px-5 py-2.5 border border-[#D0D5DD] bg-white text-sm font-semibold rounded-md cursor-pointer hover:bg-gray-50">Create another event</button>
           </div>
         )}
@@ -405,12 +490,7 @@ export default function EventAssistant() {
           <p role="note" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:ml-11">This is something I am not permitted to do, so I have pointed you to the steps above.</p>
         )}
 
-        {busy && (
-          <div role="status" className="flex items-center gap-4 text-[15px] text-[#4B4F52] animate-pulse">
-            <AssistantMark />
-            {busy}
-          </div>
-        )}
+        {busy && <ExecutingStatus key={busy.label} label={busy.label} subtexts={busy.subtexts} />}
         {error && (
           <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:ml-11">
             {error}{" "}
@@ -424,7 +504,7 @@ export default function EventAssistant() {
         {/* every chat can be continued, also one that has already created its event */}
         {!empty && <div className="w-full max-w-3xl mx-auto px-5 pt-2 pb-4">{composer}</div>}
       </section>
-      <aside className="hidden lg:block w-64 shrink-0 border-l border-[#E5E7EB] bg-[#FAFBFD]">{history}</aside>
+      {!embedded && <aside className="hidden lg:block w-64 shrink-0 border-l border-[#E5E7EB] bg-[#FAFBFD]">{history}</aside>}
       </div>
     </>
   );

@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import Sidebar from "@/components/Sidebar";
 import CompleteProfileModal from "@/components/auth/CompleteProfileModal";
+import EventronLauncher from "@/components/agent/EventronLauncher";
 import VerificationBanner from "@/components/common/VerificationBanner";
 import BrandLoader from "@/components/common/BrandLoader";
 import { isExplicitLogout, loginRedirectPath } from "@/components/auth/authPortal";
@@ -108,6 +109,7 @@ export default function DashboardLayout({
       </main>
       {/* an organizer whose profile is incomplete (for example after signing up with Google) must finish it first */}
       <CompleteProfileModal />
+      <EventronLauncher />
     </div>
   );
 }

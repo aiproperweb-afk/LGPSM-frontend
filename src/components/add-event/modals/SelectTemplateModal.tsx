@@ -103,16 +103,9 @@ export default function SelectTemplateModal({ isOpen, onClose, onSelectTemplate,
   const designs = templates.filter((t) => inScope(t) && t.cardDesign !== "MASTER");
   const visible = templates.filter((t) => inScope(t) && (t.cardDesign !== "MASTER" || designs.length === 0 || t._id === selectedTemplateId));
 
-  // Choosing a template shows the event type it is made for in the two dropdowns (the same one "Use this template" fills into the event)
+  // Selecting a card only marks it as pending; category/subcategory dropdowns stay as filters, and the event type is applied on "Use this template" / "Save"
   const pick = (t: Template, wasSelected: boolean) => {
     setPendingId(wasSelected ? null : t._id);
-    if (wasSelected) return;
-    const type = eventTypeForTemplate(t, categories.categoryOptions, categories.subcategoryOptionsFor);
-    if (type) {
-      setFilterCategory(type.categoryId);
-      const only = categories.subcategoryOptionsFor(type.categoryId);
-      setFilterSub(type.subcategoryId || (only.length === 1 ? only[0].value : ""));
-    }
   };
 
   const removeOwn = async (t: Template) => {

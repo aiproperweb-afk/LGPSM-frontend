@@ -21,11 +21,11 @@ import PageHeader from "@/components/common/PageHeader";
 import { addHours, formatCompactDateTime, formatDateTime, formatTime, isAfter, nextWholeHourIso } from "@/utils/dateTime";
 
 const sameDay = (a?: string, b?: string) => !!a && !!b && new Date(a).toDateString() === new Date(b).toDateString();
-import { expectedColumnsFor } from "@/utils/inviteeFields";
 import SampleReminderModal from "@/components/invitees/SampleReminderModal";
 import { acknowledgeSampleReminder, sampleReminderAcknowledged } from "@/utils/sampleReminder";
-import { excelColumnsFor, hasNoCardSettings, ignoredColumnsMessage } from "@/utils/inviteeFields";
-import { missingColumnsMessage, parseInviteeSheet } from "@/utils/inviteeSheet";
+import { excelColumnsFor, expectedColumnsFor, hasNoCardSettings, headerFor, ignoredColumnsMessage } from "@/utils/inviteeFields";
+import { type InviteeSheetRow, missingColumnsMessage, parseInviteeSheet, rowsToSheetFile } from "@/utils/inviteeSheet";
+import InviteesPreviewModal from "@/components/add-event/modals/InviteesPreviewModal";
 import UploadTooLargeModal from "@/components/invitees/UploadTooLargeModal";
 import { isTooLarge } from "@/utils/uploadLimits";
 import RepeatedGuestsModal from "@/components/invitees/RepeatedGuestsModal";
@@ -246,6 +246,7 @@ export default function EventSessionsPage() {
   };
 
   const [tooLarge, setTooLarge] = useState<number | null>(null);
+  const [previewUpload, setPreviewUpload] = useState<{ file: File; rows: InviteeSheetRow[] } | null>(null);
   // the same email or mobile twice in the file: the file is kept only if the organizer confirms
   const [repeatAsk, setRepeatAsk] = useState<{ repeats: RepeatedGuest[]; file: File } | null>(null);
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -262,6 +263,12 @@ export default function EventSessionsPage() {
         setFormError(missingColumnsMessage(parsed.missingColumns));
         return;
       }
+      if (parsed.rows.length === 0) {
+        setUploadedFileName("");
+        setUploadedFile(null);
+        setFormError("The sheet has no invitee rows.");
+        return;
+      }
       if (isTooLarge(parsed.rows.length)) {
         setUploadedFileName("");
         setUploadedFile(null);
@@ -269,13 +276,28 @@ export default function EventSessionsPage() {
         return;
       }
       if (parsed.ignoredColumns.length > 0) await confirm({ title: "Extra columns ignored", message: ignoredColumnsMessage(parsed.ignoredColumns, expected.map((c) => c.header)), confirmText: "Got it", cancelButton: false, icon: "info" });
-      const dup = findRepeatedGuests(parsed.rows);
-      if (dup.length) { setRepeatAsk({ repeats: dup, file }); return; }
+      setPreviewUpload({ file, rows: parsed.rows });
+      return;
     } catch {
       // an unreadable file is reported by the import itself
     }
     setUploadedFileName(file.name);
     setUploadedFile(file);
+  };
+
+  const applyPreviewRows = async (rows: InviteeSheetRow[]) => {
+    if (!previewUpload) return;
+    if (rows.length === 0) {
+      setUploadedFileName("");
+      setUploadedFile(null);
+      setFormError("The sheet has no invitee rows.");
+      return;
+    }
+    const nextFile = await rowsToSheetFile(rows, previewUpload.file.name);
+    const dup = findRepeatedGuests(rows);
+    if (dup.length) { setRepeatAsk({ repeats: dup, file: nextFile }); return; }
+    setUploadedFileName(nextFile.name);
+    setUploadedFile(nextFile);
   };
 
   // The columns are specific to this event, so remind the organizer to start from its sample before choosing a file
@@ -713,6 +735,20 @@ export default function EventSessionsPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {previewUpload && (
+        <InviteesPreviewModal
+          title="Invitees List Preview"
+          subtitle={`${previewUpload.file.name} · Review or fix any rows with problems before saving.`}
+          rows={previewUpload.rows}
+          showCompany={!!sampleColumns.company || previewUpload.rows.some((r) => r.company)}
+          showIdentity={!!sampleColumns.identity || previewUpload.rows.some((r) => r.identity)}
+          identityLabel={sampleColumns.identityLabel}
+          identity2Label={sampleColumns.identity2 ? headerFor("identity2", sampleColumns) : undefined}
+          onClose={() => setPreviewUpload(null)}
+          onSave={(rows) => void applyPreviewRows(rows)}
+        />
       )}
 
       {sampleReminder && (

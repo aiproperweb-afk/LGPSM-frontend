@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isDecision, readyToSend, answersFor, panelFor, finished, threadKey, eventPath, bubbleText, attachmentKind, creatingEvent, heldCardNext, eventChoices } from "./agentChat.ts";
+import { isDecision, readyToSend, answersFor, panelFor, finished, threadKey, eventPath, bubbleText, cleanHistoryAssistantText, executingSubtextsFor, attachmentKind, creatingEvent, heldCardNext, eventChoices } from "./agentChat.ts";
 
 const q = (id, required = true, type = "text") => ({ id, header: id, text: id, type, options: [], allow_custom: true, required });
 const reply = (status, extra = {}) => ({ thread_id: "t", status, reply: "", missing_fields: [], questions: [], collected: {}, restricted: [], ...extra });
@@ -44,7 +44,11 @@ test("a finished conversation is not reopened, an unfinished one is", () => {
 
 test("the bubble stops where the questions, which are drawn as controls, begin", () => {
   const ask = reply("needs_input", { questions: [q("title")], reply: "So far I have: Event name: X\n\nPlease answer:\n1. What is it called?\n   Options: a | b" });
-  assert.equal(bubbleText(ask), "I need a few details.");
+  assert.equal(bubbleText(ask), "I'd be happy to help with that! Share the details below so I can take care of it.");
+  const guestAsk = reply("needs_input", { questions: [q("task_guest_name")], reply: "Please answer:\n1. Guest name?" });
+  assert.match(bubbleText(guestAsk), /attach an Excel sheet/i);
+  assert.equal(cleanHistoryAssistantText("Happy to help!\n\nSo far I have:\n- Title: X\n\n1. Date?"), "Happy to help!");
+  assert.equal(executingSubtextsFor("approve").length, 3);
   const refused = reply("needs_input", { questions: [q("title")], reply: "I am not permitted to make payments.\n\nTo continue with your event:\nSo far I have: Event name: X\n\nPlease answer:\n1. What?" });
   assert.match(bubbleText(refused), /^I am not permitted to make payments\./);
   assert.doesNotMatch(bubbleText(refused), /Please answer|So far/);

@@ -2,7 +2,7 @@
 
 // What to do with a file attached in the Event Assistant. The file goes straight to the platform, with the person's own sign-in: guest lists
 // and pictures are never sent to the assistant or to its AI model.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import CustomDropdown from "@/components/common/CustomDropdown";
 import { eventService } from "@/services/eventService";
 import { inviteeService, type ImportPreview } from "@/services/inviteeService";
@@ -51,6 +51,7 @@ export default function AttachmentPanel({ file, kind, creating, defaultEventId, 
   const [use, setUse] = useState<CardUse | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [busy, setBusy] = useState(false);
+  const flightRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [picture, setPicture] = useState<string | null>(null);
 
@@ -90,41 +91,58 @@ export default function AttachmentPanel({ file, kind, creating, defaultEventId, 
 
   // the platform reads the file and says what it would add; nothing is written yet
   const check = async () => {
+    if (flightRef.current) return;
+    flightRef.current = true;
     setBusy(true);
     setError(null);
-    const res = await inviteeService.importExcel(target, file, targetListId || undefined, "APPEND", { dryRun: true });
-    setBusy(false);
-    if (!res.success || !res.data?.preview) { setError(res.message || "This file could not be read."); return; }
-    setPreview(res.data.preview);
+    try {
+      const res = await inviteeService.importExcel(target, file, targetListId || undefined, "APPEND", { dryRun: true });
+      if (!res.success || !res.data?.preview) { setError(res.message || "This file could not be read."); return; }
+      setPreview(res.data.preview);
+    } finally {
+      flightRef.current = false;
+      setBusy(false);
+    }
   };
 
   const addGuests = async () => {
+    if (flightRef.current) return;
+    flightRef.current = true;
     setBusy(true);
     setError(null);
-    const res = await inviteeService.importExcel(target, file, targetListId || undefined, "APPEND");
-    setBusy(false);
-    if (!res.success || !res.data) { setError(res.message || "The guest list could not be imported."); return; }
-    const d = res.data;
-    const parts = [`${d.imported} guest(s) added`];
-    if (d.duplicateCount) parts.push(`${d.duplicateCount} duplicate row(s) skipped`);
-    if (d.rejected) parts.push(`${d.rejected} row(s) rejected`);
-    const where = chosenSession ? `${title} (${chosenSession})` : title;
-    onDone(`Add the guests in ${file.name} to ${where}`, `${parts.join(", ")}. No invitations were sent.`);
+    try {
+      const res = await inviteeService.importExcel(target, file, targetListId || undefined, "APPEND");
+      if (!res.success || !res.data) { setError(res.message || "The guest list could not be imported."); return; }
+      const d = res.data;
+      const parts = [`${d.imported} guest(s) added`];
+      if (d.duplicateCount) parts.push(`${d.duplicateCount} duplicate row(s) skipped`);
+      if (d.rejected) parts.push(`${d.rejected} row(s) rejected`);
+      const where = chosenSession ? `${title} (${chosenSession})` : title;
+      onDone(`Add the guests in ${file.name} to ${where}`, `${parts.join(", ")}. No invitations were sent.`);
+    } finally {
+      flightRef.current = false;
+      setBusy(false);
+    }
   };
 
   const applyImage = async () => {
-    if (!use) return;
+    if (!use || flightRef.current) return;
+    flightRef.current = true;
     setBusy(true);
     setError(null);
-    const stored = await mediaService.uploadImage(file, "TEMPLATE");
-    const made = stored.success && stored.data ? await templateService.uploadOwnTemplate({ imageKey: stored.data.key }) : null;
-    if (!made?.success || !made.data) { setBusy(false); setError(made?.message || stored.message || "The picture could not be uploaded."); return; }
-    const card: HeldCard = { templateId: String(made.data._id || (made.data as { id?: string }).id), invitationType: use, fileName: file.name };
-    if (target === NEW_EVENT) { setBusy(false); onHold(card); return; }
-    const result = await putCardOn(target, card);
-    setBusy(false);
-    if (!result.ok) { setError(result.message); return; }
-    onDone(`Use ${file.name} as the card of ${title} (${cardUseWords(use)})`, result.message);
+    try {
+      const stored = await mediaService.uploadImage(file, "TEMPLATE");
+      const made = stored.success && stored.data ? await templateService.uploadOwnTemplate({ imageKey: stored.data.key }) : null;
+      if (!made?.success || !made.data) { setError(made?.message || stored.message || "The picture could not be uploaded."); return; }
+      const card: HeldCard = { templateId: String(made.data._id || (made.data as { id?: string }).id), invitationType: use, fileName: file.name };
+      if (target === NEW_EVENT) { onHold(card); return; }
+      const result = await putCardOn(target, card);
+      if (!result.ok) { setError(result.message); return; }
+      onDone(`Use ${file.name} as the card of ${title} (${cardUseWords(use)})`, result.message);
+    } finally {
+      flightRef.current = false;
+      setBusy(false);
+    }
   };
 
   return (

@@ -50,6 +50,14 @@ export const finished = (reply: AgentReply): boolean =>
   ["completed", "completed_with_differences", "execution_stopped", "rejected", "planning_failed", "max_iterations_reached"].includes(reply.status);
 
 /**
+ * Strips raw numbered question lists from stored assistant history messages so reloaded chats stay conversational.
+ */
+export function cleanHistoryAssistantText(text: string): string {
+  const cut = [text.indexOf("\n\nSo far I have:"), text.indexOf("\n\nPlease answer:"), text.search(/\n\n1\.\s/)].filter((i) => i >= 0);
+  return (cut.length ? text.slice(0, Math.min(...cut)) : text).trim();
+}
+
+/**
  * What goes in the chat bubble for a reply. The assistant's text also spells out the questions and their options (for clients that only
  * show text); here they are drawn as controls, so the text stops where they begin, and what has been collected (shown above the controls)
  * is left out. A refusal or privacy notice that comes first stays.
@@ -58,12 +66,81 @@ export function bubbleText(reply: AgentReply): string {
   const text = reply.reply;
   if (!reply.questions.length) return text;
   if (reply.status === "needs_input") {
-    const cut = [text.indexOf("So far I have:"), text.indexOf("Please answer:")].filter((i) => i >= 0);
+    const cut = [text.indexOf("So far I have:"), text.indexOf("Please answer:"), text.search(/\n\n1\.\s/)].filter((i) => i >= 0);
     const head = (cut.length ? text.slice(0, Math.min(...cut)) : text).trim();
-    return head || "I need a few details.";
+    if (head) return head;
+    const isGuestTask = reply.questions.some((q) => q.id.includes("guest") || q.id.includes("invitee"));
+    if (isGuestTask) {
+      return "I'd be happy to add that guest! Fill in their details below, or attach an Excel sheet using the paperclip button to import multiple guests at once.";
+    }
+    if (reply.intent === "CREATE_EVENT") {
+      return "I'd love to help you set up this event! Share the details below, or just tell me in your own words.";
+    }
+    return "I'd be happy to help with that! Share the details below so I can take care of it.";
   }
   const at = text.lastIndexOf(reply.questions[0].text);
   return at > 0 ? text.slice(0, at).trim() : text;
+}
+
+/**
+ * Task-related subtexts shown while the assistant is working (never code, only plain progress notes).
+ */
+export function executingSubtextsFor(kind: "approve" | "retry" | "answer" | "message", prompt = ""): string[] {
+  if (kind === "approve") {
+    return [
+      "Validating your approved plan…",
+      "Creating the event on the platform…",
+      "Setting up sessions and verifying details…",
+    ];
+  }
+  if (kind === "retry") {
+    return [
+      "Checking what is already created…",
+      "Retrying the remaining steps…",
+      "Verifying the event on the platform…",
+    ];
+  }
+  const lower = prompt.toLowerCase();
+  if (/guest|invitee|excel|csv|list/.test(lower)) {
+    return [
+      "Checking your event and guest list…",
+      "Validating guest details…",
+      "Preparing the next step…",
+    ];
+  }
+  if (/session|schedule|time/.test(lower)) {
+    return [
+      "Checking event schedule and sessions…",
+      "Validating session timings…",
+      "Preparing the next step…",
+    ];
+  }
+  if (/staff|assign|user/.test(lower)) {
+    return [
+      "Checking available staff members…",
+      "Reviewing event assignments…",
+      "Preparing the next step…",
+    ];
+  }
+  if (/cancel|delete|edit|change|update|rename/.test(lower)) {
+    return [
+      "Looking up the event details…",
+      "Checking what needs to be updated…",
+      "Preparing confirmation…",
+    ];
+  }
+  if (kind === "answer") {
+    return [
+      "Reviewing your answers…",
+      "Checking categories and platform rules…",
+      "Updating your plan…",
+    ];
+  }
+  return [
+    "Understanding your request…",
+    "Checking your events and settings…",
+    "Preparing a response…",
+  ];
 }
 
 /** What an attached file is for: a guest list (Excel) or the picture to use as the card; null when it is neither */
