@@ -10,14 +10,15 @@ test("every choice round-trips through the flags the server enforces", () => {
 });
 
 test("the dropdown offers what the platform settings allow", () => {
-  assert.deepEqual(policyOptions(all), ["ACCEPTED_ONLY", "ACCEPTED_AND_NOT_RESPONDED", "ALL_INVITED", "EVERYONE"]);
+  assert.deepEqual(policyOptions(all), ["ACCEPTED_ONLY", "ALL_INVITED", "EVERYONE"]);
+  assert.equal(policyOf({ allowAllInvited: false, allowNotResponded: true, allowDeclined: false }), "ALL_INVITED");
   assert.deepEqual(policyOptions({ acceptInvitedAttendees: false, chooseNotRespondedInvitees: false, chooseRSVPDeclinedInvitees: true }), ["ACCEPTED_ONLY"]);
   assert.deepEqual(policyOptions({ acceptInvitedAttendees: true, chooseNotRespondedInvitees: false, chooseRSVPDeclinedInvitees: false }), ["ACCEPTED_ONLY", "ALL_INVITED"]);
 });
 
 test("declined guests are admitted only by the most permissive choice", () => {
   assert.equal(POLICY_FLAGS.EVERYONE.allowDeclined, true);
-  for (const k of ["ACCEPTED_ONLY", "ACCEPTED_AND_NOT_RESPONDED", "ALL_INVITED"]) assert.equal(POLICY_FLAGS[k].allowDeclined, false);
+  for (const k of ["ACCEPTED_ONLY", "ALL_INVITED"]) assert.equal(POLICY_FLAGS[k].allowDeclined, false);
 });
 
 test("only the first choice refuses guests who have not responded", () => {

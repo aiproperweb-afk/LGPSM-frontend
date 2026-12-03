@@ -13,6 +13,7 @@ import CustomDropdown from "@/components/common/CustomDropdown";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { userService } from "@/services/userService";
+import TempPasswordField from "@/components/users/TempPasswordField";
 import { eventService } from "@/services/eventService";
 import { useEventSessions } from "@/hooks/useEventSessions";
 import SessionScopePicker from "@/components/common/SessionScopePicker";
@@ -796,6 +797,8 @@ aria-label={`Select ${u.name}`}
                   className="w-full min-h-[47px] px-3.5 py-3 bg-[#FAFAFA] border border-[#E0E0E0] rounded-md text-xs text-gray-800 placeholder:text-[#6B6B6B] focus:outline-none focus:border-black transition-colors"
                 />
               </div>
+
+              {editingUser && <TempPasswordField key={editingUser.id} userId={editingUser.id} />}
 
               <div className="-mx-6 mt-6 px-6 py-4 border-t border-[#E0E0E0] flex items-center justify-end gap-3">
                 <button

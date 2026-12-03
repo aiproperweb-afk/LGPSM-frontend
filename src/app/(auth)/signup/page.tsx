@@ -30,7 +30,6 @@ import { clearPendingVerification, readPendingVerification, savePendingVerificat
 
 type OrganizerType = "INDIVIDUAL" | "ORGANIZATION";
 
-// the terms and privacy pages are not written yet: like the site's footer, these lead to the contact page
 const legalLink = "font-semibold text-white underline";
 
 // Only organizers can self-register; admin accounts are provisioned and assigned users are created by organizers.
@@ -138,9 +137,9 @@ export default function SignupPage() {
     <AuthPage
       below={
         <>
-          By continuing you agree with our <Link href="/contact" className={legalLink}>Terms of Service</Link> and confirm that you have read our{" "}
-          <Link href="/contact" className={legalLink}>Privacy Policy</Link>. We may send you product updates and special offers via email. You can opt out anytime (see{" "}
-          <Link href="/contact" className={legalLink}>Privacy Policy</Link>).
+          By continuing you agree with our <Link href="/terms" className={legalLink}>Terms of Service</Link> and confirm that you have read our{" "}
+          <Link href="/privacy-policy" className={legalLink}>Privacy Policy</Link>. We may send you product updates and special offers via email. You can opt out anytime (see{" "}
+          <Link href="/privacy-policy" className={legalLink}>Privacy Policy</Link>).
         </>
       }
     >
@@ -193,7 +192,7 @@ export default function SignupPage() {
           <span>
             I agree to receive product updates and special offers via WhatsApp and SMS. You can withdraw consent anytime.
             <br />
-            More info in <Link href="/contact" className="font-semibold text-[#1F65FF] underline">Privacy Policy</Link>.
+            More info in <Link href="/privacy-policy" className="font-semibold text-[#1F65FF] underline">Privacy Policy</Link>.
           </span>
         </label>
         <button type="submit" disabled={isSubmitting} className={`${authPrimaryButtonClass} mt-1`}>

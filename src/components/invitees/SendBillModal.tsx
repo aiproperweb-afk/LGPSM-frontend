@@ -16,8 +16,6 @@ interface SendBillModalProps {
   error: string | null;
   onCancel: () => void;
   onFinish: () => void;
-  /** invitations only: send these by email instead, which costs nothing */
-  onEmailInstead?: () => void;
   /** set for an administrator, who sees the organizer's bill and chooses how it is handled instead of paying: ask for it now */
   onRequestPayment?: () => void;
   /** administrator: send now, the organizer pays by the event's end */
@@ -42,7 +40,7 @@ const gstLabel = (p: number) => `${Number.isInteger(p) ? p : p.toFixed(2)}%`;
  * The bill shown when invitations are sent (Figma 2001:2467 "Make Payment"): per-head price, how many invitees, the subtotal, GST and
  * the total. The figures come from the server (the admin's per-head rate and GST), so they follow whatever the admin sets.
  */
-export default function SendBillModal({ quote, kind = "send", busy, error, onCancel, onFinish, onEmailInstead, onRequestPayment, onPayLater, onSettle, settleOnly = false }: SendBillModalProps) {
+export default function SendBillModal({ quote, kind = "send", busy, error, onCancel, onFinish, onRequestPayment, onPayLater, onSettle, settleOnly = false }: SendBillModalProps) {
   const [agreed, setAgreed] = useState(false);
   const [showAgreeError, setShowAgreeError] = useState(false);
 
@@ -99,17 +97,18 @@ export default function SendBillModal({ quote, kind = "send", busy, error, onCan
               </div>
             </fieldset>
           )}
+          {/* an organizer paying for a send sees only the bill; cards and an administrator's choices are explained */}
+          {(!messages || admin) && (
           <p role="status" className="mt-3 rounded-md border border-[#C7D7FE] bg-[#EEF4FF] px-3 py-2 text-[13px] text-[#1D3A8A]">
             {!messages
               ? <>Printed cards are charged. A guest already paid for on WhatsApp is not charged again.</>
-              : !admin
-                ? <>This payment is for WhatsApp invitations, including when you choose All (Email + WhatsApp).</>
-                : settling
+              : settling
                   ? <>Records everything <b className="break-words">{organizer}</b> owes on this event so far{settleOnly ? "" : ", including these guests"}. Guests added later are charged again.</>
                   : choice === "later"
                     ? <>The invitations go out now. <b className="break-words">{organizer}</b> must pay by <b>{deadline}</b>, and is reminded 3 days and 1 day before, and if it is overdue.</>
                     : <>WhatsApp invitations are charged to <b className="break-words">{organizer}</b>. Nothing goes out on WhatsApp until they pay from their Billing page.</>}
           </p>
+          )}
           <p className="py-4 text-base font-medium text-[#15191C] border-b border-[#EAEAEA]">Payment Info</p>
           <div className="border-b border-dashed border-black/15 text-sm font-medium text-[#15191C]/50">
             <div className={row}><span>Per Head Price</span><span>{rupees(shown.rate ?? 0)}</span></div>
@@ -143,7 +142,7 @@ export default function SendBillModal({ quote, kind = "send", busy, error, onCan
               <label htmlFor="bill-agree" className="text-[13px] font-medium text-[#15191C]/50 cursor-pointer">
                 {settling
                   ? <>I have received {rupees(shown.total)} from {organizer}</>
-                  : <>I agree to the <Link href="/contact" target="_blank" className="underline">Terms and conditions</Link> &amp; <Link href="/contact" target="_blank" className="underline">Privacy policy</Link></>}
+                  : <>I agree to the <Link href="/terms" target="_blank" className="underline">Terms and conditions</Link> &amp; <Link href="/privacy-policy" target="_blank" className="underline">Privacy policy</Link></>}
               </label>
             </div>
             {showAgreeError && !agreed && <p role="alert" className="mt-2 text-[13px] font-medium text-[#D92D20]">Please select the checkbox</p>}
@@ -153,9 +152,6 @@ export default function SendBillModal({ quote, kind = "send", busy, error, onCan
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-3 p-4 border-t border-[#E5E5E5]">
-          {onEmailInstead && (
-            <button type="button" onClick={onEmailInstead} disabled={busy} className="w-full text-center text-sm font-semibold text-[#1F65FF] underline cursor-pointer disabled:opacity-50">Send by email only</button>
-          )}
           <button type="button" onClick={onCancel} disabled={busy} className="px-6 py-[11px] bg-white border border-[#DDD] rounded-lg text-base font-semibold text-black cursor-pointer disabled:opacity-50">Cancel</button>
           <button
             type="button"

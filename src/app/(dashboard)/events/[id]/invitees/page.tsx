@@ -1308,7 +1308,6 @@ export default function InviteesManagementPage() {
       {downloadOpen && downloadIds.length > 0 && <DownloadCardsModal eventId={eventId} eventTitle={event?.title || "this event"} inviteeIds={downloadIds} sessionId={filterSession?._id} onClose={() => setDownloadOpen(false)} />}
       {bill && (
         <SendBillModal quote={bill.quote} kind={bill.kind} busy={billBusy} error={billError} onCancel={() => setBill(null)} onFinish={payAndSend}
-          onEmailInstead={bill.kind === "download" ? undefined : () => { const b = bill; setBill(null); void runPaid(b.kind, b.targets, "EMAIL"); }}
           onRequestPayment={isAdmin && bill.kind !== "download" ? () => void requestPayment() : undefined}
           onPayLater={() => void sendOnCredit()}
           onSettle={(note) => void settleAndSend(note)}

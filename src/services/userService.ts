@@ -16,6 +16,8 @@ export interface OrganizerEraseSummary { name: string; email: string; events: nu
 export interface OrganizerRate { customRate: number | null; defaultRate: number | null; effectiveRate: number | null; currency: string }
 
 export const userService = {
+  getTemporaryPassword: (id: string) => apiClient<{ password: string | null }>(`/api/users/${id}/temporary-password`, { method: "GET" }, true),
+
   /** Admin: the rate charged per invitee to one organizer (their own when set, otherwise the platform rate) */
   getOrganizerRate: (id: string) => apiClient<OrganizerRate>(`/api/users/${id}/rate`, { method: "GET" }, true),
   /** Admin: set the organizer's own per-invitee rate; null removes it so the platform rate applies again */

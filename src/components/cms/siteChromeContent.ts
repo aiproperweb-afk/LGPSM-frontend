@@ -31,7 +31,7 @@ export const footerGroups = [
   { title: "Company", links: [["About", "/contact"], ["Contact", "/contact"], ["Careers", "/contact"]] },
 ] as const;
 
-export const footerLegal = [["Terms and conditions", "/contact"], ["Privacy policy", "/contact"], ["Refund policy", "/contact"]] as const;
+export const footerLegal = [["Terms and conditions", "/terms"], ["Privacy policy", "/privacy-policy"], ["Refund policy", "/contact"]] as const;
 
 export const footerCtas = {
   home: { title: "Your next event deserves a better guest list", body: "Design your invitation, upload your guests and send in minutes. You only pay when you hit send.", primary: "Create your first event", note: "No credit card needed to set up. Pay per invitee, with no subscription." },

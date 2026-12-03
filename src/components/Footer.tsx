@@ -12,7 +12,7 @@ import { CONTACT_EMAIL, CONTACT_PHONE } from "@/constants/site";
 
 // Landing footer (Figma node 278:1041, the updated footer): brand and blurb on the left, four link groups, then the copyright line with the
 // legal links on the right. Every link goes to a section of the landing page or an existing page; labels that have no page of their own yet
-// (Help centre, Blog, About, Careers and the three legal pages) lead to the Contact page until those pages exist.
+// (Help centre, Blog, About, Careers and the refund policy) lead to the Contact page until those pages exist.
 
 // The footer's own background (Figma 278:1007): deep navy, a soft blue glow behind the call to action, and dashed squares at both sides
 const LEFT_SQUARES: [number, number][] = [[160, 325], [241, 325], [241, 244], [161, 244], [81, 163], [81, 82], [0, 0], [242, 163], [81, 0]];
@@ -89,9 +89,9 @@ export default function Footer({ withCta = true, ctaVariant = "home", inner = fa
               </p></SiteElement>
             ) : (
               <SiteElement site="Footer-27"><p className="flex items-center gap-x-2">
-                <SiteElement site="Footer-28"><Link href="/contact" className="transition-colors hover:text-white">{text("homeTerms", "Terms & condition")}</Link></SiteElement>
+                <SiteElement site="Footer-28"><Link href="/terms" className="transition-colors hover:text-white">{text("homeTerms", "Terms & condition")}</Link></SiteElement>
                 <span aria-hidden>|</span>
-                <SiteElement site="Footer-29"><Link href="/contact" className="transition-colors hover:text-white">{text("homePrivacy", "Privacy policy")}</Link></SiteElement>
+                <SiteElement site="Footer-29"><Link href="/privacy-policy" className="transition-colors hover:text-white">{text("homePrivacy", "Privacy policy")}</Link></SiteElement>
               </p></SiteElement>
             )}
           </div></SiteElement>

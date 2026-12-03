@@ -9,7 +9,7 @@ export const SITE_DESCRIPTION =
 
 // Public, indexable pages (also drives the sitemap). Forgot-password, verify-email and invitation links
 // are intentionally excluded and marked noindex.
-export const PUBLIC_ROUTES = ["/", "/contact", "/signup", "/signin"] as const;
+export const PUBLIC_ROUTES = ["/", "/contact", "/privacy-policy", "/terms", "/signup", "/signin"] as const;
 
 // Shown in the landing footer. The design's address is the default; the phone number in the design is a placeholder, so none is shown until a real
 // one is set. Set NEXT_PUBLIC_CONTACT_EMAIL / NEXT_PUBLIC_CONTACT_PHONE at build time to change either (an empty value hides it).
