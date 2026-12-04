@@ -93,8 +93,9 @@ export function useLiveVoiceInput({
       onError("Your browser does not support microphone recording.");
       return;
     }
-    const wsUrl = agentTranscribeWsUrl();
+    const wsUrl = await agentTranscribeWsUrl();
     if (!wsUrl) {
+      setVoiceState("idle");
       onError("Please sign in again to use voice input.");
       return;
     }
@@ -175,18 +176,18 @@ export function useLiveVoiceInput({
     };
 
     ws.onerror = () => {
-      if (!errorShownRef.current) {
-        errorShownRef.current = true;
-        onError("Could not connect to live voice transcription.");
-      }
-      stop();
+      // Wait for onclose so we can surface the server's close code/reason if available.
     };
 
     ws.onclose = (event) => {
       if (wsRef.current === ws) {
         if (!readyRef.current && !errorShownRef.current) {
           errorShownRef.current = true;
-          onError(event.reason || `Live voice transcription closed (code ${event.code}).`);
+          if (event.code === 4401) {
+            onError("Your sign-in is no longer valid. Please sign in again.");
+          } else {
+            onError(event.reason || "Could not connect to live voice transcription.");
+          }
         }
         stop();
       }

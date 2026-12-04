@@ -6,9 +6,22 @@ import { tokenStorage } from "./tokenStorage";
 const raw = process.env.NEXT_PUBLIC_AGENT_URL || "http://localhost:8000";
 export const AGENT_BASE_URL = raw.replace(/\/+$/, "");
 
-/** WebSocket URL for live voice-to-text transcription (token is checked by the agent service). */
-export function agentTranscribeWsUrl(): string | null {
-  const token = tokenStorage.getAccessToken();
+function isJwtExpiringSoon(token: string): boolean {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number };
+    return typeof payload.exp === "number" && payload.exp * 1000 < Date.now() + 30_000;
+  } catch {
+    return false;
+  }
+}
+
+/** WebSocket URL for live voice-to-text transcription, refreshing an expired access token first. */
+export async function agentTranscribeWsUrl(): Promise<string | null> {
+  let token = tokenStorage.getAccessToken();
+  if (!token || isJwtExpiringSoon(token)) {
+    await apiClient("/api/users/profile", { method: "GET", cache: "no-store" }, true).catch(() => null);
+    token = tokenStorage.getAccessToken();
+  }
   if (!token) return null;
   const wsBase = AGENT_BASE_URL.replace(/^http/i, "ws");
   return `${wsBase}/api/agent/transcribe/live?token=${encodeURIComponent(token)}`;
