@@ -38,9 +38,11 @@ export type VoiceState = "idle" | "connecting" | "listening";
 export function useLiveVoiceInput({
   onTranscript,
   onError,
+  onSilenceCommit,
 }: {
   onTranscript: (text: string) => void;
   onError: (message: string) => void;
+  onSilenceCommit?: (text: string) => void;
 }) {
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const wsRef = useRef<WebSocket | null>(null);
@@ -50,14 +52,23 @@ export function useLiveVoiceInput({
   const readyRef = useRef(false);
   const errorShownRef = useRef(false);
   const connectTimerRef = useRef<number | null>(null);
+  const silenceTimerRef = useRef<number | null>(null);
   const committedRef = useRef("");
   const interimRef = useRef("");
+  const onSilenceCommitRef = useRef(onSilenceCommit);
+  useEffect(() => {
+    onSilenceCommitRef.current = onSilenceCommit;
+  }, [onSilenceCommit]);
 
   const stop = useCallback(() => {
     readyRef.current = false;
     if (connectTimerRef.current !== null) {
       window.clearTimeout(connectTimerRef.current);
       connectTimerRef.current = null;
+    }
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
     }
     if (processorRef.current) {
       processorRef.current.disconnect();
@@ -139,6 +150,19 @@ export function useLiveVoiceInput({
     const emit = () => {
       const combined = [committedRef.current.trim(), interimRef.current.trim()].filter(Boolean).join(" ");
       onTranscript(combined);
+      if (silenceTimerRef.current !== null) {
+        window.clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = null;
+      }
+      if (combined && onSilenceCommitRef.current) {
+        silenceTimerRef.current = window.setTimeout(() => {
+          const finalSpoken = [committedRef.current.trim(), interimRef.current.trim()].filter(Boolean).join(" ");
+          if (finalSpoken && onSilenceCommitRef.current) {
+            stop();
+            onSilenceCommitRef.current(finalSpoken);
+          }
+        }, 1600);
+      }
     };
 
     ws.onmessage = (event) => {

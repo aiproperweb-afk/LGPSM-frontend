@@ -139,7 +139,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
   const [mode, setMode] = useState<InteractionMode>("text-to-text");
   const modeRef = useRef<InteractionMode>("text-to-text");
   const handleError = useCallback((msg: string) => setError(msg), []);
-  const { loadingKey: ttsLoadingKey, speakingKey: ttsSpeakingKey, speak, stop: stopSpeech } = useVoicePlayback({ onError: handleError });
+  const { loadingKey: ttsLoadingKey, speakingKey: ttsSpeakingKey, speak, stop: stopSpeech, unlock: unlockAudio } = useVoicePlayback({ onError: handleError });
   const [threads, setThreads] = useState<AgentThreadSummary[] | null>(null);
   const [historyFailed, setHistoryFailed] = useState(false);
   // on a narrow screen the history is opened over the chat
@@ -269,24 +269,41 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
   };
 
   const baseTextRef = useRef("");
+  const sayRef = useRef<(msg: string) => Promise<void>>(async () => {});
   const { voiceState, isListening, toggle: toggleVoice, stop: stopVoice } = useLiveVoiceInput({
     onTranscript: useCallback((spoken: string) => {
       const prefix = baseTextRef.current.trim();
       setText([prefix, spoken].filter(Boolean).join(" "));
     }, []),
     onError: handleError,
+    onSilenceCommit: useCallback((spoken: string) => {
+      if (modeRef.current !== "voice-to-voice") return;
+      const full = [baseTextRef.current.trim(), spoken].filter(Boolean).join(" ");
+      if (full) void sayRef.current(full);
+    }, []),
   });
 
   const selectMode = (next: InteractionMode) => {
     modeRef.current = next;
     setMode(next);
+    if (next !== "text-to-text") unlockAudio();
     try {
       if (userId) localStorage.setItem(modeKey(userId), next);
     } catch { /* storage may be blocked */ }
-    if (next === "text-to-text") stopSpeech();
+    if (next === "text-to-text") {
+      stopSpeech();
+      if (isListening) stopVoice();
+      return;
+    }
+    if (next === "voice-to-voice" && !isListening && !busy && !restoring && !attached) {
+      setError(null);
+      baseTextRef.current = text;
+      toggleVoice();
+    }
   };
 
   const handleToggleVoice = () => {
+    unlockAudio();
     stopSpeech();
     if (!isListening) {
       setError(null);
@@ -309,9 +326,10 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     setAttached({ file, kind });
   };
 
-  const say = async (message: string) => {
+  const say = useCallback(async (message: string) => {
     const clean = message.trim();
     if (!clean || busy || inFlightRef.current || attached) return;
+    if (modeRef.current !== "text-to-text") unlockAudio();
     stopVoice();
     const res = await ask(
       "Working on your request…",
@@ -319,10 +337,16 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
       (signal) => (threadId ? agentService.send(threadId, { message: clean }, signal) : agentService.start(clean, undefined, signal))
     );
     if (res && take(res, clean) && message === text) setText("");
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attached, busy, stopVoice, text, threadId, unlockAudio]);
+
+  useEffect(() => {
+    sayRef.current = say;
+  }, [say]);
 
   const answer = async (questions: AgentQuestion[], given: Record<string, string>, busyText = "Updating your plan…", kind: "approve" | "retry" | "answer" = "answer") => {
     if (!threadId || busy || inFlightRef.current || attached) return;
+    if (modeRef.current !== "text-to-text") unlockAudio();
     const sent = answersFor(questions, given);
     const said = questions.filter((q) => sent[q.id]).map((q) => `${q.header}: ${q.options.find((o) => o.value === sent[q.id])?.label ?? sent[q.id]}`).join("\n");
     const res = await ask(busyText, executingSubtextsFor(kind), (signal) => agentService.send(threadId, { answers: sent }, signal));
@@ -653,6 +677,13 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         )}
 
         {busy && <ExecutingStatus key={busy.label} label={busy.label} subtexts={busy.subtexts} />}
+        {ttsLoadingKey === "auto" || ttsSpeakingKey === "auto" ? (
+          <div role="status" className="flex items-center gap-3 text-sm text-[#4B4F52] sm:ml-11">
+            <span aria-hidden className="size-2 rounded-full bg-brand-primary animate-pulse" />
+            <span>{ttsLoadingKey === "auto" ? "Generating Lumi's voice…" : "Lumi is speaking…"}</span>
+            <button type="button" onClick={stopSpeech} className="text-xs font-semibold text-brand-primary hover:underline cursor-pointer">Stop</button>
+          </div>
+        ) : null}
         {error && (
           <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:ml-11">
             {error}{" "}
