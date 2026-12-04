@@ -48,11 +48,17 @@ export function useLiveVoiceInput({
   const audioCtxRef = useRef<AudioContext | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
   const readyRef = useRef(false);
+  const errorShownRef = useRef(false);
+  const connectTimerRef = useRef<number | null>(null);
   const committedRef = useRef("");
   const interimRef = useRef("");
 
   const stop = useCallback(() => {
     readyRef.current = false;
+    if (connectTimerRef.current !== null) {
+      window.clearTimeout(connectTimerRef.current);
+      connectTimerRef.current = null;
+    }
     if (processorRef.current) {
       processorRef.current.disconnect();
       processorRef.current.onaudioprocess = null;
@@ -96,6 +102,7 @@ export function useLiveVoiceInput({
     committedRef.current = "";
     interimRef.current = "";
     readyRef.current = false;
+    errorShownRef.current = false;
     setVoiceState("connecting");
 
     let stream: MediaStream;
@@ -120,6 +127,13 @@ export function useLiveVoiceInput({
     const ws = new WebSocket(wsUrl);
     ws.binaryType = "arraybuffer";
     wsRef.current = ws;
+    connectTimerRef.current = window.setTimeout(() => {
+      if (!readyRef.current && wsRef.current === ws) {
+        errorShownRef.current = true;
+        onError("Live voice transcription took too long to connect. Please try again.");
+        stop();
+      }
+    }, 15000);
 
     const emit = () => {
       const combined = [committedRef.current.trim(), interimRef.current.trim()].filter(Boolean).join(" ");
@@ -130,6 +144,10 @@ export function useLiveVoiceInput({
       try {
         const msg = JSON.parse(String(event.data)) as { type?: string; text?: string; message?: string };
         if (msg.type === "ready") {
+          if (connectTimerRef.current !== null) {
+            window.clearTimeout(connectTimerRef.current);
+            connectTimerRef.current = null;
+          }
           readyRef.current = true;
           setVoiceState("listening");
           return;
@@ -147,6 +165,7 @@ export function useLiveVoiceInput({
           return;
         }
         if (msg.type === "error") {
+          errorShownRef.current = true;
           onError(msg.message || "Voice transcription failed.");
           stop();
         }
@@ -156,12 +175,21 @@ export function useLiveVoiceInput({
     };
 
     ws.onerror = () => {
-      onError("Could not connect to live voice transcription.");
+      if (!errorShownRef.current) {
+        errorShownRef.current = true;
+        onError("Could not connect to live voice transcription.");
+      }
       stop();
     };
 
-    ws.onclose = () => {
-      if (wsRef.current === ws) stop();
+    ws.onclose = (event) => {
+      if (wsRef.current === ws) {
+        if (!readyRef.current && !errorShownRef.current) {
+          errorShownRef.current = true;
+          onError(event.reason || `Live voice transcription closed (code ${event.code}).`);
+        }
+        stop();
+      }
     };
 
     try {
