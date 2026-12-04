@@ -16,6 +16,7 @@ import AssistantMessageText from "@/components/agent/AssistantMessageText";
 type Bubble = { role: "user" | "assistant"; text: string };
 type InteractionMode = "text-to-text" | "text-to-voice" | "voice-to-voice";
 const heldKey = (userId: string) => `${threadKey(userId)}:card`;
+const modeKey = (userId: string) => `${threadKey(userId)}:mode`;
 
 // Starting points shown on an empty conversation; picking one fills the box so it can be changed before sending
 const EXAMPLES = [
@@ -36,71 +37,6 @@ const bubblesOf = (reply: AgentReply): Bubble[] =>
       role: m.role as "user" | "assistant",
       text: m.role === "assistant" ? cleanHistoryAssistantText(m.content) : m.content,
     }));
-
-/** Professional 3-mode segmented switcher: Text to Text (default), Text to Voice, Voice to Voice. */
-function ModeSwitcher({ mode, onChange }: { mode: InteractionMode; onChange: (m: InteractionMode) => void }) {
-  const items: { id: InteractionMode; label: string; short: string; title: string; icon: React.ReactNode }[] = [
-    {
-      id: "text-to-text",
-      label: "Text to Text",
-      short: "Text",
-      title: "Text to Text: type and read replies",
-      icon: (
-        <svg aria-hidden className="size-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.9} d="M8 10h8M8 14h5m-8 6l1.5-3.5A8.5 8.5 0 1112 20.5H5z" />
-        </svg>
-      ),
-    },
-    {
-      id: "text-to-voice",
-      label: "Text to Voice",
-      short: "Read aloud",
-      title: "Text to Voice: type messages and hear Lumi speak replies",
-      icon: (
-        <svg aria-hidden className="size-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.9} d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
-        </svg>
-      ),
-    },
-    {
-      id: "voice-to-voice",
-      label: "Voice to Voice",
-      short: "Voice",
-      title: "Voice to Voice: speak to Lumi and hear replies aloud",
-      icon: (
-        <svg aria-hidden className="size-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" />
-        </svg>
-      ),
-    },
-  ];
-  return (
-    <div role="radiogroup" aria-label="Interaction mode" className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-0.5">
-      {items.map((item) => {
-        const active = mode === item.id;
-        return (
-          <button
-            key={item.id}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            title={item.title}
-            onClick={() => onChange(item.id)}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-              active
-                ? "bg-white text-brand-primary shadow-xs border border-[#D6E4FF]"
-                : "text-[#4B4F52] hover:text-[#15191C] border border-transparent"
-            }`}
-          >
-            {item.icon}
-            <span className="hidden sm:inline">{item.label}</span>
-            <span className="sm:hidden">{item.short}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 /** Live task progress indicator with rotating task-related subtexts (no code). */
 function ExecutingStatus({ label, subtexts }: { label: string; subtexts: string[] }) {
@@ -252,6 +188,13 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     if (!userId) return;
     queueMicrotask(() => {
       try { setHeldCard(JSON.parse(localStorage.getItem(heldKey(userId)) || "null")); } catch { /* none */ }
+      try {
+        const saved = localStorage.getItem(modeKey(userId));
+        if (saved === "text-to-voice" || saved === "voice-to-voice" || saved === "text-to-text") {
+          modeRef.current = saved;
+          setMode(saved);
+        }
+      } catch { /* none */ }
     });
   }, [userId]);
 
@@ -337,6 +280,9 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
   const selectMode = (next: InteractionMode) => {
     modeRef.current = next;
     setMode(next);
+    try {
+      if (userId) localStorage.setItem(modeKey(userId), next);
+    } catch { /* storage may be blocked */ }
     if (next === "text-to-text") stopSpeech();
   };
 
@@ -476,21 +422,60 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
           <button type="button" onClick={() => void say("stop")} className="h-10 shrink-0 px-3.5 rounded-xl border border-[#D0D5DD] bg-white text-sm font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer">Stop</button>
         )}
         {!busy && (
-          <button
-            type="button"
-            onClick={handleToggleVoice}
-            disabled={!canType}
-            aria-pressed={isListening}
-            aria-label={isListening ? "Stop voice input" : "Start voice input"}
-            title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click to stop" : "Speak to Lumi"}
-            className={`size-10 shrink-0 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-              isListening
-                ? "bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm"
-                : "text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
-            }`}
-          >
-            <WhisperFlowIcon active={isListening} />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => selectMode(mode === "text-to-voice" ? "text-to-text" : "text-to-voice")}
+              disabled={!canType}
+              aria-pressed={mode === "text-to-voice"}
+              aria-label="Text to Voice mode"
+              title={mode === "text-to-voice" ? "Text to Voice: On (click to turn off)" : "Text to Voice: hear Lumi speak replies"}
+              className={`h-10 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                mode === "text-to-voice"
+                  ? "px-3 bg-[#E5ECFF] text-brand-primary ring-1 ring-brand-primary/35"
+                  : "w-10 text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
+              }`}
+            >
+              <svg aria-hidden className="size-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+              </svg>
+              {mode === "text-to-voice" && <span className="hidden sm:inline">Text to Voice</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() => selectMode(mode === "voice-to-voice" ? "text-to-text" : "voice-to-voice")}
+              disabled={!canType}
+              aria-pressed={mode === "voice-to-voice"}
+              aria-label="Voice to Voice mode"
+              title={mode === "voice-to-voice" ? "Voice to Voice: On (click to turn off)" : "Voice to Voice: speak and hear Lumi reply aloud"}
+              className={`h-10 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                mode === "voice-to-voice"
+                  ? "px-3 bg-[#E5ECFF] text-brand-primary ring-1 ring-brand-primary/35"
+                  : "w-10 text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
+              }`}
+            >
+              <svg aria-hidden className="size-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 1a3 3 0 00-3 3v6a3 3 0 006 0V4a3 3 0 00-3-3zM19 9v1a7 7 0 01-14 0V9M8 21h8M12 17v4" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M20.5 6.5a5 5 0 010 5" />
+              </svg>
+              {mode === "voice-to-voice" && <span className="hidden sm:inline">Voice to Voice</span>}
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleVoice}
+              disabled={!canType}
+              aria-pressed={isListening}
+              aria-label={isListening ? "Stop voice input" : "Start voice input"}
+              title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click to stop" : "Live voice-to-text"}
+              className={`size-10 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                isListening
+                  ? "bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm"
+                  : "text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
+              }`}
+            >
+              <WhisperFlowIcon active={isListening} />
+            </button>
+          </div>
         )}
         {busy ? (
           // keyed apart from Send, so the click that stops cannot submit the form
@@ -507,8 +492,12 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         {voiceState === "connecting"
           ? "Connecting live voice transcription…"
           : voiceState === "listening"
-            ? "Listening… speak naturally. Click the red mic button to stop."
-            : "Enter to send, Shift + Enter for a new line. Nothing is created until you approve the plan."}
+            ? "Listening… speak naturally. Click the pulsing waveform button to stop."
+            : mode === "voice-to-voice"
+              ? "Voice to Voice is on — tap the waveform to speak, and Lumi will reply aloud."
+              : mode === "text-to-voice"
+                ? "Text to Voice is on — Lumi will speak every reply aloud."
+                : "Enter to send, Shift + Enter for a new line. Nothing is created until you approve the plan."}
       </p>
     </form>
   );
@@ -525,7 +514,6 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <ModeSwitcher mode={mode} onChange={selectMode} />
             <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="px-3 py-1.5 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap">Chat history</button>
             {onClose && (
               <button type="button" onClick={onClose} aria-label="Close Lumi" className="size-8 flex items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 cursor-pointer">
@@ -538,10 +526,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         <PageHeader
           title="Lumi"
           actions={(
-            <div className="mr-2 flex items-center gap-2">
-              <ModeSwitcher mode={mode} onChange={selectMode} />
-              <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="px-3.5 py-2 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap lg:hidden">Chat history</button>
-            </div>
+            <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="mr-2 px-3.5 py-2 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap lg:hidden">Chat history</button>
           )}
         />
       )}
