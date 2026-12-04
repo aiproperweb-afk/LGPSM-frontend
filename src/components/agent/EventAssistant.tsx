@@ -713,30 +713,48 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
 
         {panel === "questions" && !decision && !attached && (
           <form
-            className="rounded-xl border border-[#D6E4FF] bg-white p-5 sm:p-6 space-y-5 sm:ml-11 shadow-[0_4px_20px_rgba(31,101,255,0.06)] transition-all duration-300"
+            className="rounded-2xl border border-[#CBD9FF] bg-white sm:ml-11 shadow-[0_8px_30px_rgba(15,45,138,0.08)] overflow-hidden transition-all duration-300"
             onSubmit={(e) => { e.preventDefault(); if (readyToSend(questions, answers)) void answer(questions, answers); }}
           >
             {totalCount > 0 && (
-              <div className="space-y-2.5 pb-3 border-b border-[#EEF2F6]">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-[#4B4F52]">
-                    {reply?.intent === "CREATE_EVENT" ? "Event Setup Progress" : "Task Progress"}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E5ECFF] px-2.5 py-0.5 text-xs font-semibold text-brand-primary">
-                    {progressPct}% complete · {remainingCount} remaining
+              <div className="bg-gradient-to-r from-[#F4F7FF] via-[#EEF4FF] to-[#F0F9FF] px-5 sm:px-6 py-4 border-b border-[#E2EBFF] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${progressPct >= 100 ? "bg-emerald-500" : "bg-[#1F65FF] animate-pulse"}`} aria-hidden />
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#0F2D8A]">
+                      {reply?.intent === "CREATE_EVENT" ? "Event Setup Progress" : "Task Progress"}
+                    </span>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-semibold shadow-2xs ${
+                      progressPct >= 100
+                        ? "bg-gradient-to-r from-emerald-600 to-teal-500 text-white"
+                        : "bg-gradient-to-r from-[#0F2D8A] to-[#1F65FF] text-white"
+                    }`}
+                  >
+                    <span>{progressPct}% complete</span>
+                    <span className="opacity-70">·</span>
+                    <span className="font-medium opacity-95">{remainingCount} left</span>
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EEF2F6]">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#DCE6FF] p-[1px]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#1F65FF] to-[#38BDF8] transition-all duration-500 ease-out"
+                    className={`h-full rounded-full transition-all duration-500 ease-out ${
+                      progressPct >= 100
+                        ? "bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 shadow-[0_0_10px_rgba(16,185,129,0.4)]"
+                        : "bg-gradient-to-r from-[#1F65FF] via-[#4F46E5] to-[#06B6D4] shadow-[0_0_10px_rgba(31,101,255,0.35)]"
+                    }`}
                     style={{ width: `${Math.max(progressPct, 4)}%` }}
                   />
                 </div>
                 {collectedEntries.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
                     {collectedEntries.map(([k, v]) => (
-                      <span key={k} className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-medium text-emerald-900">
-                        <span aria-hidden className="text-emerald-600">✓</span>
+                      <span
+                        key={k}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-950 shadow-2xs"
+                      >
+                        <span aria-hidden className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-100 text-[9px] font-bold text-emerald-700">✓</span>
                         <span className="text-emerald-700">{k}:</span>
                         <span className="font-semibold truncate max-w-[180px]">{v}</span>
                       </span>
@@ -745,12 +763,14 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
                 )}
               </div>
             )}
-            {questions.map((q) => <QuestionField key={q.id} q={q} value={answers[q.id] ?? ""} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} disabled={!!busy} />)}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-xs text-[#6B6B6B]">
-                Need: <span className="font-medium text-[#15191C]">{questions.map((q) => q.header).join(", ")}</span> · or attach a file below.
-              </p>
-              <button type="submit" disabled={!!busy || !readyToSend(questions, answers)} className={primary}>Continue</button>
+            <div className="p-5 sm:p-6 space-y-5">
+              {questions.map((q) => <QuestionField key={q.id} q={q} value={answers[q.id] ?? ""} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} disabled={!!busy} />)}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="text-xs text-[#6B6B6B]">
+                  Need: <span className="font-medium text-[#15191C]">{questions.map((q) => q.header).join(", ")}</span> · or attach a file below.
+                </p>
+                <button type="submit" disabled={!!busy || !readyToSend(questions, answers)} className={primary}>Continue</button>
+              </div>
             </div>
           </form>
         )}
