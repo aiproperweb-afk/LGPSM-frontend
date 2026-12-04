@@ -55,7 +55,7 @@ export default function ChatHistory({ threads, failed, current, disabled, onOpen
               {threads.map((t) => {
                 const menuOpen = menuId === t.thread_id;
                 return (
-                  <li key={t.thread_id} className="group relative">
+                  <li key={t.thread_id} className={`group relative ${menuOpen ? "z-40" : ""}`}>
                     <button
                       type="button"
                       onClick={() => onOpen(t.thread_id)}
