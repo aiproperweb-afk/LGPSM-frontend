@@ -1,36 +1,66 @@
 <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Eventron by EventQRApp: bespoke QR-matrix + AI agent prism spark emblem -->
+  <!-- Lumi by EventQRApp: blue orbital event pass + cheering crowd + AI spark -->
   <defs>
-    <linearGradient id="eqr-agent-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#2E6BFF"/>
-      <stop offset="0.55" stop-color="#1443C4"/>
-      <stop offset="1" stop-color="#041033"/>
+    <linearGradient id="ev-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1E40AF"/>
+      <stop offset="0.55" stop-color="#0F2D8A"/>
+      <stop offset="1" stop-color="#040E2E"/>
     </linearGradient>
-    <linearGradient id="eqr-spark" x1="34" y1="30" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+    <linearGradient id="ev-card" x1="20" y1="14" x2="42" y2="50" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DBEAFE"/>
+    </linearGradient>
+    <linearGradient id="ev-swoosh" x1="8" y1="50" x2="54" y2="18" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1D4ED8"/>
+      <stop offset="0.55" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#BAE6FD"/>
+    </linearGradient>
+    <linearGradient id="ev-spark" x1="44" y1="7" x2="56" y2="21" gradientUnits="userSpaceOnUse">
       <stop stop-color="#FFFFFF"/>
       <stop offset="1" stop-color="#38BDF8"/>
     </linearGradient>
+    <clipPath id="ev-clip">
+      <rect width="64" height="64" rx="18"/>
+    </clipPath>
   </defs>
 
-  <!-- Squircle badge with subtle specular rim -->
-  <rect width="64" height="64" rx="18" fill="url(#eqr-agent-bg)"/>
-  <rect x="1" y="1" width="62" height="62" rx="17" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.5"/>
+  <g clip-path="url(#ev-clip)">
+    <!-- Deep blue badge background -->
+    <rect width="64" height="64" rx="18" fill="url(#ev-bg)"/>
 
-  <!-- EventQRApp QR-finder corner modules (top-left, top-right, bottom-left) -->
-  <rect x="14" y="14" width="14" height="14" rx="3.5" stroke="#FFFFFF" stroke-width="3"/>
-  <rect x="19" y="19" width="4" height="4" rx="1" fill="#38BDF8"/>
+    <!-- Subtle upper orbital ring -->
+    <path d="M12 43C9.5 29 18 14 33 12C40 11 46 13.5 50 17.5" stroke="#60A5FA" stroke-opacity="0.35" stroke-width="1.6" stroke-linecap="round"/>
 
-  <rect x="36" y="14" width="14" height="14" rx="3.5" stroke="#FFFFFF" stroke-width="3"/>
-  <rect x="41" y="19" width="4" height="4" rx="1" fill="#FFFFFF"/>
+    <!-- Tilted event pass / ticket with top lanyard notch -->
+    <g transform="rotate(-10 31 33)">
+      <path d="M20 15H26.5C27.2 16.9 28.9 18 31 18C33.1 18 34.8 16.9 35.5 15H42C44.8 15 47 17.2 47 20V46C47 48.8 44.8 51 42 51H20C17.2 51 15 48.8 15 46V20C15 17.2 17.2 15 20 15Z" fill="url(#ev-card)"/>
+      <!-- Center star on pass -->
+      <path d="M31 22.5L32.9 27.1L37.8 27.5L34.1 30.8L35.2 35.6L31 33L26.8 35.6L27.9 30.8L24.2 27.5L29.1 27.1L31 22.5Z" fill="#07194D"/>
+    </g>
 
-  <rect x="14" y="36" width="14" height="14" rx="3.5" stroke="#FFFFFF" stroke-width="3"/>
-  <rect x="19" y="41" width="4" height="4" rx="1" fill="#FFFFFF"/>
+    <!-- Cheering event crowd silhouette along the bottom of the pass -->
+    <g fill="#040E2E">
+      <circle cx="21" cy="49.5" r="2.6"/>
+      <path d="M16.5 56C16.5 53 18.5 51.5 21 51.5C23.5 51.5 25.5 53 25.5 56Z"/>
+      <path d="M17.5 52.5L14.5 47.5M24.5 52.5L27 47.5" stroke="#040E2E" stroke-width="2" stroke-linecap="round"/>
 
-  <!-- Subtle agent-matrix link dots -->
-  <circle cx="32" cy="21" r="1.5" fill="#93C5FD" fill-opacity="0.85"/>
-  <circle cx="21" cy="32" r="1.5" fill="#93C5FD" fill-opacity="0.85"/>
+      <circle cx="31.5" cy="46.5" r="3.4"/>
+      <path d="M25.5 56C25.5 51.8 28.2 49.8 31.5 49.8C34.8 49.8 37.5 51.8 37.5 56Z"/>
+      <path d="M26.5 51L23.5 45.5M36.5 51L39.5 44.5" stroke="#040E2E" stroke-width="2.2" stroke-linecap="round"/>
 
-  <!-- Eventron AI agent 4-point prism spark in bottom-right -->
-  <path d="M43 31.5C44.1 38.4 45.6 39.9 52.5 41C45.6 42.1 44.1 43.6 43 50.5C41.9 43.6 40.4 42.1 33.5 41C40.4 39.9 41.9 38.4 43 31.5Z" fill="url(#eqr-spark)"/>
-  <circle cx="49.5" cy="34.5" r="1.6" fill="#BAE6FD"/>
+      <circle cx="42" cy="49.5" r="2.5"/>
+      <path d="M38 56C38 53.2 39.8 51.8 42 51.8C44.2 51.8 46 53.2 46 56Z"/>
+      <path d="M44.5 52.2L47 47.5" stroke="#040E2E" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+
+    <!-- Sweeping blue orbital swoosh -->
+    <path d="M7 51C16 40 37 33 54 20.5C47 32 28 39.5 8.5 52.5C7.4 53.2 6.2 52 7 51Z" fill="url(#ev-swoosh)"/>
+    <path d="M46.5 29.5C53 31.5 56 36.5 51.5 42.5C48 47 40 50.5 32 53.5" stroke="#38BDF8" stroke-opacity="0.75" stroke-width="2" stroke-linecap="round"/>
+
+    <!-- Top-right 4-point AI spark -->
+    <path d="M50 7.5C50.9 12.6 52 13.7 57 14.5C52 15.3 50.9 16.4 50 21.5C49.1 16.4 48 15.3 43 14.5C48 13.7 49.1 12.6 50 7.5Z" fill="url(#ev-spark)"/>
+  </g>
+
+  <!-- Subtle specular border -->
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="17.25" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.5"/>
 </svg>

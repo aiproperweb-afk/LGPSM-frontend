@@ -10,6 +10,7 @@ import AttachmentPanel, { cardUseWords, putCardOn, type HeldCard } from "@/compo
 import { answersFor, attachmentKind, bubbleText, cleanHistoryAssistantText, creatingEvent, eventPath, executingSubtextsFor, finished, heldCardNext, isDecision, STOPPED_WAITING, panelFor, readyToSend, stepMark, stepWords, threadKey } from "@/utils/agentChat";
 import { useAuth } from "@/context/AuthContext";
 import { useLiveVoiceInput } from "@/hooks/useLiveVoiceInput";
+import AssistantMessageText from "@/components/agent/AssistantMessageText";
 
 type Bubble = { role: "user" | "assistant"; text: string };
 const heldKey = (userId: string) => `${threadKey(userId)}:card`;
@@ -61,7 +62,33 @@ function ExecutingStatus({ label, subtexts }: { label: string; subtexts: string[
 
 /** The EventQRapp assistant's own mark */
 function AssistantMark({ size = 28 }: { size?: number }) {
-  return <Image src="/images/branding/assistant-mark.svg?v=3" alt="" aria-hidden width={size} height={size} unoptimized className="shrink-0 select-none" />;
+  return <Image src="/images/branding/assistant-mark.svg?v=4" alt="" aria-hidden width={size} height={size} unoptimized className="shrink-0 select-none" />;
+}
+
+/** Wispr Flow-style vertical audio waveform icon for live voice transcription. */
+function WhisperFlowIcon({ active }: { active: boolean }) {
+  const heights = active ? [8, 16, 20, 14, 9] : [6, 12, 16, 12, 6];
+  return (
+    <svg aria-hidden className="size-5" viewBox="0 0 24 24" fill="none">
+      {heights.map((h, i) => {
+        const x = 4 + i * 3.5;
+        const y = (24 - h) / 2;
+        return (
+          <rect
+            key={i}
+            x={x}
+            y={y}
+            width="2.2"
+            height={h}
+            rx="1.1"
+            fill="currentColor"
+            className={active ? "animate-pulse" : undefined}
+            style={active ? { animationDelay: `${i * 110}ms` } : undefined}
+          />
+        );
+      })}
+    </svg>
+  );
 }
 
 const inputTypeOf = (q: AgentQuestion) => ({ date: "date", time: "time", number: "number", phone: "tel", text: "text", choice: "text" }[q.type]);
@@ -350,12 +377,12 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         <textarea
           ref={inputRef}
           rows={1}
-          aria-label="Message to Eventron"
+          aria-label="Message to Lumi"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void say(text); } }}
           maxLength={2000}
-          placeholder={panel === "questions" ? "Or tell Eventron in your own words…" : bubbles.length ? "Message Eventron…" : "Ask Eventron to create an event, add guests, or manage sessions…"}
+          placeholder={panel === "questions" ? "Or tell Lumi in your own words…" : bubbles.length ? "Message Lumi…" : "Ask Lumi to create an event, add guests, or manage sessions…"}
           className="flex-1 min-w-0 resize-none bg-transparent py-2 text-[15px] leading-6 text-[#15191C] placeholder-[#8A8F98] focus:outline-none disabled:opacity-60"
           disabled={!canType}
         />
@@ -369,18 +396,14 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
             disabled={!canType}
             aria-pressed={isListening}
             aria-label={isListening ? "Stop voice input" : "Start voice input"}
-            title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click to stop" : "Speak to Eventron"}
+            title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click to stop" : "Speak to Lumi"}
             className={`size-10 shrink-0 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
               isListening
-                ? "bg-rose-600 hover:bg-rose-700 text-white animate-pulse"
+                ? "bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm"
                 : "text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
             }`}
           >
-            {isListening ? (
-              <svg aria-hidden className="size-4" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
-            ) : (
-              <svg aria-hidden className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 1a3 3 0 00-3 3v7a3 3 0 006 0V4a3 3 0 00-3-3z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 10v1a7 7 0 01-14 0v-1M12 18v4m-4 0h8" /></svg>
-            )}
+            <WhisperFlowIcon active={isListening} />
           </button>
         )}
         {busy ? (
@@ -411,14 +434,14 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
           <div className="flex items-center gap-2.5 min-w-0">
             <AssistantMark size={28} />
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-[#000B2C] truncate">Eventron</h2>
+              <h2 className="text-sm font-semibold text-[#000B2C] truncate">Lumi</h2>
               <p className="text-[11px] text-[#6B6B6B] truncate">EventQRApp AI Agent</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="px-3 py-1.5 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap">Chat history</button>
             {onClose && (
-              <button type="button" onClick={onClose} aria-label="Close Eventron" className="size-8 flex items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 cursor-pointer">
+              <button type="button" onClick={onClose} aria-label="Close Lumi" className="size-8 flex items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 cursor-pointer">
                 <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             )}
@@ -426,7 +449,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         </div>
       ) : (
         <PageHeader
-          title="Eventron"
+          title="Lumi"
           actions={(
             <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="mr-2 px-3.5 py-2 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap lg:hidden">Chat history</button>
           )}
@@ -439,12 +462,12 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
           <div className="w-72 max-w-[85%] border-l border-[#E5E7EB] bg-white shadow-xl">{history}</div>
         </div>
       )}
-      <section aria-label="Eventron chat" className="relative flex-1 min-w-0 min-h-0 flex flex-col">
+      <section aria-label="Lumi chat" className="relative flex-1 min-w-0 min-h-0 flex flex-col">
         <div className="flex-1 min-h-0 overflow-y-auto" aria-live="polite">
           {empty ? (
             <div className="min-h-full w-full max-w-3xl mx-auto px-5 py-10 flex flex-col items-center justify-center text-center">
               <AssistantMark size={76} />
-              <h2 className="mt-6 text-2xl sm:text-[32px] sm:leading-tight font-semibold text-[#000B2C]">Hi, I&apos;m Eventron</h2>
+              <h2 className="mt-6 text-2xl sm:text-[32px] sm:leading-tight font-semibold text-[#000B2C]">Hi, I&apos;m Lumi</h2>
               <p className="mt-3 max-w-xl text-[15px] leading-7 text-[#4B4F52]">Your EventQRApp assistant. Describe what you need in your own words — I&apos;ll ask for any missing details, show you the plan, and only create or update things after you approve.</p>
               <div className="mt-8 w-full">{composer}</div>
               <div className="mt-8 w-full grid gap-3 sm:grid-cols-3 text-left">
@@ -470,7 +493,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
               ) : (
                 <div key={i} className="flex items-start gap-4">
                   <AssistantMark />
-                  <p className="min-w-0 flex-1 whitespace-pre-wrap break-words pt-0.5 text-[15px] leading-7 text-[#15191C]"><span className="sr-only">Eventron: </span>{b.text}</p>
+                  <AssistantMessageText text={b.text} />
                 </div>
               ))}
 
