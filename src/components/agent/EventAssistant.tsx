@@ -565,7 +565,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 1a3 3 0 00-3 3v6a3 3 0 006 0V4a3 3 0 00-3-3zM19 9v1a7 7 0 01-14 0V9M8 21h8M12 17v4" />
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M20.5 6.5a5 5 0 010 5" />
               </svg>
-              {mode === "voice-to-voice" && <span className="hidden sm:inline">Voice to Voice</span>}
+              {mode === "voice-to-voice" && <span className="hidden sm:inline">Speak</span>}
             </button>
             <button
               type="button"
