@@ -470,3 +470,46 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
 @media (prefers-reduced-motion: reduce) {
   .hero-anim, .hero-anim-stage, .hero-anim-nav { opacity: 1; transform: none; animation: none !important; }
 }
+
+// ── Lumi Agent Working / Thinking Silver Shimmer ──────────────────────────
+@keyframes lumiTextShimmer {
+  0%   { background-position: 120% center; }
+  100% { background-position: -120% center; }
+}
+
+.lumi-thinking-shimmer {
+  background: linear-gradient(
+    90deg,
+    #334155 0%,
+    #64748b 35%,
+    #e2e8f0 50%,
+    #64748b 65%,
+    #334155 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: lumiTextShimmer 1.8s linear infinite;
+}
+
+.lumi-step-shimmer {
+  background: linear-gradient(
+    90deg,
+    #6b7280 0%,
+    #9ca3af 35%,
+    #f3f4f6 50%,
+    #9ca3af 65%,
+    #6b7280 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: lumiTextShimmer 1.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lumi-thinking-shimmer { background: none; color: #374151; animation: none; }
+  .lumi-step-shimmer { background: none; color: #6b7280; animation: none; }
+}

@@ -25,7 +25,7 @@ export default function AssistantMessageText({ text }: { text: string }) {
   const blocks = text.trim().split(/\n{2,}/);
 
   return (
-    <div className="min-w-0 flex-1 space-y-2.5 pt-0.5 text-[15px] leading-7 text-[#15191C] break-words">
+    <div className="min-w-0 flex-1 space-y-2.5 pt-0.5 text-[15px] font-normal leading-7 text-[#111827] break-words">
       <span className="sr-only">Lumi: </span>
       {blocks.map((block, blockIdx) => {
         const lines = block.split("\n").map((l) => l.trimEnd());
