@@ -1,40 +1,36 @@
 <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Eventron: professional AI agent mark with sleek visor, glowing optics, and active signal node -->
+  <!-- Eventron by EventQRApp: bespoke QR-matrix + AI agent prism spark emblem -->
   <defs>
-    <linearGradient id="eventron-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#3B7BFF"/>
-      <stop offset="0.55" stop-color="#1A52E0"/>
-      <stop offset="1" stop-color="#07194D"/>
+    <linearGradient id="eqr-agent-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2E6BFF"/>
+      <stop offset="0.55" stop-color="#1443C4"/>
+      <stop offset="1" stop-color="#041033"/>
     </linearGradient>
-    <linearGradient id="eventron-visor" x1="18" y1="26" x2="46" y2="40" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#000B2C"/>
-      <stop offset="1" stop-color="#0A1F5C"/>
+    <linearGradient id="eqr-spark" x1="34" y1="30" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#38BDF8"/>
     </linearGradient>
   </defs>
-  <!-- Squircle container -->
-  <rect width="64" height="64" rx="18" fill="url(#eventron-bg)"/>
+
+  <!-- Squircle badge with subtle specular rim -->
+  <rect width="64" height="64" rx="18" fill="url(#eqr-agent-bg)"/>
   <rect x="1" y="1" width="62" height="62" rx="17" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.5"/>
 
-  <!-- Agent signal antenna + spark node -->
-  <path d="M32 10.5V16.5" stroke="#BAE6FD" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="32" cy="9" r="3" fill="#38BDF8"/>
-  <circle cx="32" cy="9" r="1.2" fill="#FFFFFF"/>
+  <!-- EventQRApp QR-finder corner modules (top-left, top-right, bottom-left) -->
+  <rect x="14" y="14" width="14" height="14" rx="3.5" stroke="#FFFFFF" stroke-width="3"/>
+  <rect x="19" y="19" width="4" height="4" rx="1" fill="#38BDF8"/>
 
-  <!-- Agent head silhouette -->
-  <rect x="13" y="17.5" width="38" height="31" rx="12" fill="#FFFFFF"/>
-  <!-- Side acoustic/sensor pods -->
-  <rect x="9.5" y="27.5" width="3.5" height="11" rx="1.75" fill="#DCE8FF"/>
-  <rect x="51" y="27.5" width="3.5" height="11" rx="1.75" fill="#DCE8FF"/>
+  <rect x="36" y="14" width="14" height="14" rx="3.5" stroke="#FFFFFF" stroke-width="3"/>
+  <rect x="41" y="19" width="4" height="4" rx="1" fill="#FFFFFF"/>
 
-  <!-- Futuristic dark visor -->
-  <rect x="18" y="24.5" width="28" height="15" rx="7.5" fill="url(#eventron-visor)"/>
+  <rect x="14" y="36" width="14" height="14" rx="3.5" stroke="#FFFFFF" stroke-width="3"/>
+  <rect x="19" y="41" width="4" height="4" rx="1" fill="#FFFFFF"/>
 
-  <!-- Glowing agent optic eyes -->
-  <rect x="23" y="29" width="5.5" height="6" rx="2.75" fill="#38BDF8"/>
-  <rect x="35.5" y="29" width="5.5" height="6" rx="2.75" fill="#38BDF8"/>
-  <circle cx="25.2" cy="30.8" r="1" fill="#FFFFFF" fill-opacity="0.9"/>
-  <circle cx="37.7" cy="30.8" r="1" fill="#FFFFFF" fill-opacity="0.9"/>
+  <!-- Subtle agent-matrix link dots -->
+  <circle cx="32" cy="21" r="1.5" fill="#93C5FD" fill-opacity="0.85"/>
+  <circle cx="21" cy="32" r="1.5" fill="#93C5FD" fill-opacity="0.85"/>
 
-  <!-- Subtle agent status smile/wave bar -->
-  <path d="M27.5 43.5H36.5" stroke="#1F65FF" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Eventron AI agent 4-point prism spark in bottom-right -->
+  <path d="M43 31.5C44.1 38.4 45.6 39.9 52.5 41C45.6 42.1 44.1 43.6 43 50.5C41.9 43.6 40.4 42.1 33.5 41C40.4 39.9 41.9 38.4 43 31.5Z" fill="url(#eqr-spark)"/>
+  <circle cx="49.5" cy="34.5" r="1.6" fill="#BAE6FD"/>
 </svg>

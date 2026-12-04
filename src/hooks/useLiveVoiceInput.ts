@@ -101,11 +101,18 @@ export function useLiveVoiceInput({
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: { channelCount: 1, sampleRate: TARGET_SAMPLE_RATE, echoCancellation: true, noiseSuppression: true },
+        audio: { echoCancellation: true, noiseSuppression: true },
       });
-    } catch {
+    } catch (err) {
       setVoiceState("idle");
-      onError("Microphone access was denied. Please allow microphone permission to use voice input.");
+      const name = err instanceof DOMException ? err.name : "";
+      if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        onError("No microphone was found on this device.");
+      } else if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        onError("Microphone access was denied. Please allow microphone permission in your browser.");
+      } else {
+        onError("Could not access the microphone. Please check your browser audio settings.");
+      }
       return;
     }
 

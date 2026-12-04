@@ -61,7 +61,7 @@ function ExecutingStatus({ label, subtexts }: { label: string; subtexts: string[
 
 /** The EventQRapp assistant's own mark */
 function AssistantMark({ size = 28 }: { size?: number }) {
-  return <Image src="/images/branding/assistant-mark.svg?v=2" alt="" aria-hidden width={size} height={size} unoptimized className="shrink-0 select-none" />;
+  return <Image src="/images/branding/assistant-mark.svg?v=3" alt="" aria-hidden width={size} height={size} unoptimized className="shrink-0 select-none" />;
 }
 
 const inputTypeOf = (q: AgentQuestion) => ({ date: "date", time: "time", number: "number", phone: "tel", text: "text", choice: "text" }[q.type]);

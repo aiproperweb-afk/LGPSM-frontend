@@ -66,7 +66,7 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Content-Security-Policy", value: ENFORCED_CSP },
           { key: "Content-Security-Policy-Report-Only", value: REPORT_ONLY_CSP },
-          { key: "Permissions-Policy", value: "microphone=(), geolocation=(), payment=(), usb=()" },
+          { key: "Permissions-Policy", value: "microphone=(self), geolocation=(), payment=(), usb=()" },
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
         ],
       },
