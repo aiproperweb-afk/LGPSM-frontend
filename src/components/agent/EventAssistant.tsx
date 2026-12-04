@@ -352,16 +352,12 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     voiceStateRef.current = voiceState;
   }, [voiceState]);
 
-  // Push-to-talk (hold Fn > 300ms -> release to send) or tap-to-toggle (quick press -> press again to send)
+  // Push-to-talk (hold Right Ctrl > 300ms -> release to send) or tap-to-toggle (quick press -> press again to send)
   useEffect(() => {
-    const isFnKey = (e: KeyboardEvent) =>
-      e.key === "Fn" ||
-      e.code === "Fn" ||
-      e.code === "WakeUp" ||
-      e.key === "WakeUp" ||
-      (typeof e.getModifierState === "function" && e.getModifierState("Fn") && e.key === "Unidentified");
+    const isPttKey = (e: KeyboardEvent) =>
+      e.code === "ControlRight" && !e.altKey && !e.metaKey && !e.shiftKey;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!isFnKey(e) || e.repeat) return;
+      if (!isPttKey(e) || e.repeat) return;
       if (modeRef.current !== "voice-to-voice" || busy || restoring || attached) return;
       e.preventDefault();
       if (voiceStateRef.current === "idle") {
@@ -380,7 +376,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (!isFnKey(e)) return;
+      if (!isPttKey(e)) return;
       const startedAt = holdStartRef.current;
       if (startedAt === null) return;
       holdStartRef.current = null;
@@ -502,6 +498,18 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     remember(finished(res.reply) ? null : id);
   };
 
+  const renameThread = async (id: string, title: string) => {
+    if (busy || restoring) return;
+    setThreads((prev) => (prev ? prev.map((t) => (t.thread_id === id ? { ...t, title } : t)) : prev));
+    const res = await agentService.rename(id, title);
+    if (!res.ok) {
+      setError(res.message);
+      void loadHistory();
+      return;
+    }
+    setThreads((prev) => (prev ? prev.map((t) => (t.thread_id === id ? { ...t, title: res.title } : t)) : prev));
+  };
+
   const deleteThread = async (id: string) => {
     if (busy || restoring) return;
     const res = await agentService.remove(id);
@@ -513,7 +521,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     if (id === threadId) startOver();
   };
 
-  const history = <ChatHistory threads={threads} failed={historyFailed && !threads} current={threadId} disabled={!!busy || restoring} onOpen={(id) => void openThread(id)} onNew={startOver} onDelete={(id) => void deleteThread(id)} />;
+  const history = <ChatHistory threads={threads} failed={historyFailed && !threads} current={threadId} disabled={!!busy || restoring} onOpen={(id) => void openThread(id)} onNew={startOver} onRename={(id, title) => void renameThread(id, title)} onDelete={(id) => void deleteThread(id)} />;
 
   const panel = panelFor(reply);
   const questions = reply?.questions ?? [];
@@ -640,7 +648,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
               disabled={!canType}
               aria-pressed={isListening}
               aria-label={isListening ? "Stop voice input" : "Start voice input"}
-              title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click or release to send" : "Live voice-to-text (hold Fn or tap)"}
+              title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click or release to send" : "Live voice-to-text (hold Right Ctrl or tap)"}
               className={`size-10 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 isListening
                   ? "bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm"
@@ -666,9 +674,9 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         {voiceState === "connecting"
           ? "Connecting live voice transcription…"
           : voiceState === "listening"
-            ? "Listening… speak naturally. Release Fn or tap the waveform to send."
+            ? "Listening… speak naturally. Release Right Ctrl or tap the waveform to send."
             : mode === "voice-to-voice"
-              ? "Voice to Voice is on — hold or tap Fn or the waveform to speak, release to send."
+              ? "Voice to Voice is on — hold or tap Right Ctrl or the waveform to speak, release to send."
               : mode === "text-to-voice"
                 ? "Text to Voice is on — Lumi will speak every reply aloud."
                 : "Enter to send, Shift + Enter for a new line. Nothing is created until you approve the plan."}

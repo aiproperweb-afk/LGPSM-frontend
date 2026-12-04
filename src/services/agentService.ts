@@ -132,6 +132,22 @@ export const agentService = {
   send: (threadId: string, body: { message?: string; answers?: Record<string, string>; organizerId?: string }, signal?: AbortSignal) =>
     call(`/api/agent/threads/${threadId}/messages`, { method: "POST", signal, body: JSON.stringify({ ...(body.message ? { message: body.message } : {}), ...(body.answers ? { answers: body.answers } : {}), ...(body.organizerId ? { organizer_id: body.organizerId } : {}) }) }),
   read: (threadId: string) => call(`/api/agent/threads/${encodeURIComponent(threadId)}`),
+  rename: async (threadId: string, title: string): Promise<{ ok: true; title: string } | { ok: false; message: string }> => {
+    try {
+      const res = await signedFetch(`/api/agent/threads/${encodeURIComponent(threadId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        return { ok: false, message: agentFailureMessage(res.status, typeof body?.detail === "string" ? body.detail : undefined) };
+      }
+      const body = await res.json().catch(() => null);
+      return { ok: true, title: typeof body?.title === "string" ? body.title : title };
+    } catch {
+      return { ok: false, message: UNREACHABLE };
+    }
+  },
   remove: async (threadId: string): Promise<{ ok: true } | { ok: false; message: string }> => {
     try {
       const res = await signedFetch(`/api/agent/threads/${encodeURIComponent(threadId)}`, { method: "DELETE" });
