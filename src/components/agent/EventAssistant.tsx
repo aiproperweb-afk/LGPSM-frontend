@@ -352,12 +352,21 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     voiceStateRef.current = voiceState;
   }, [voiceState]);
 
-  // Push-to-talk (hold Right Ctrl > 300ms -> release to send) or tap-to-toggle (quick press -> press again to send)
+  // Push-to-talk (hold Left/Right Ctrl or F9 > 300ms -> release to send) or tap-to-toggle (quick press -> press again to send)
   useEffect(() => {
     const isPttKey = (e: KeyboardEvent) =>
-      e.code === "ControlRight" && !e.altKey && !e.metaKey && !e.shiftKey;
+      ((e.key === "Control" || e.code === "ControlLeft" || e.code === "ControlRight") && !e.altKey && !e.metaKey && !e.shiftKey) ||
+      (e.key === "F9" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey);
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!isPttKey(e) || e.repeat) return;
+      if (!isPttKey(e)) {
+        // Cancel standalone Ctrl push-to-talk if the user is pressing a combo like Ctrl+C / Ctrl+V
+        if (e.ctrlKey && holdStartRef.current !== null && Date.now() - holdStartRef.current < 300) {
+          holdStartRef.current = null;
+          stopVoice();
+        }
+        return;
+      }
+      if (e.repeat) return;
       if (modeRef.current !== "voice-to-voice" || busy || restoring || attached) return;
       e.preventDefault();
       if (voiceStateRef.current === "idle") {
@@ -648,7 +657,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
               disabled={!canType}
               aria-pressed={isListening}
               aria-label={isListening ? "Stop voice input" : "Start voice input"}
-              title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click or release to send" : "Live voice-to-text (hold Right Ctrl or tap)"}
+              title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click or release to send" : "Live voice-to-text (hold Ctrl / F9 or tap)"}
               className={`size-10 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 isListening
                   ? "bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm"
@@ -674,9 +683,9 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         {voiceState === "connecting"
           ? "Connecting live voice transcription…"
           : voiceState === "listening"
-            ? "Listening… speak naturally. Release Right Ctrl or tap the waveform to send."
+            ? "Listening… speak naturally. Release Ctrl/F9 or tap the waveform to send."
             : mode === "voice-to-voice"
-              ? "Voice to Voice is on — hold or tap Right Ctrl or the waveform to speak, release to send."
+              ? "Voice to Voice is on — hold or tap Ctrl, F9, or the waveform to speak, release to send."
               : mode === "text-to-voice"
                 ? "Text to Voice is on — Lumi will speak every reply aloud."
                 : "Enter to send, Shift + Enter for a new line. Nothing is created until you approve the plan."}
