@@ -12,6 +12,7 @@ const apiHost = new URL(apiUrl).hostname;
 const apiOrigin = new URL(apiUrl).origin;
 // The event assistant is a service of its own, which the browser calls directly
 const agentOrigin = new URL(process.env.NEXT_PUBLIC_AGENT_URL || "http://localhost:8000").origin;
+const agentWsOrigin = agentOrigin.replace(/^http/i, "ws");
 // Uploaded images may be served from a media address of their own (the API redirects image requests there); set at build time
 const mediaUrl = (process.env.NEXT_PUBLIC_MEDIA_URL || "").trim();
 const mediaOrigin = /^https:\/\//i.test(mediaUrl) ? new URL(mediaUrl).origin : HOSTINGER_MEDIA_ORIGIN;
@@ -30,7 +31,7 @@ const REPORT_ONLY_CSP = [
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
   `img-src 'self' data: blob: ${apiOrigin} ${[...new Set([HOSTINGER_MEDIA_ORIGIN, mediaOrigin])].join(" ")} https://tile.openstreetmap.org https://*.googleusercontent.com https://*.razorpay.com`,
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin} ${agentOrigin} https://nominatim.openstreetmap.org https://accounts.google.com/gsi/ https://api.razorpay.com https://lumberjack.razorpay.com`,
+  `connect-src 'self' ${apiOrigin} ${agentOrigin} ${agentWsOrigin} https://nominatim.openstreetmap.org https://accounts.google.com/gsi/ https://api.razorpay.com https://lumberjack.razorpay.com`,
   "frame-src https://accounts.google.com/gsi/ https://api.razorpay.com https://checkout.razorpay.com",
   "worker-src 'self' blob:",
   "manifest-src 'self'",

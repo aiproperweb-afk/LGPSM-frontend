@@ -6,6 +6,14 @@ import { tokenStorage } from "./tokenStorage";
 const raw = process.env.NEXT_PUBLIC_AGENT_URL || "http://localhost:8000";
 export const AGENT_BASE_URL = raw.replace(/\/+$/, "");
 
+/** WebSocket URL for live voice-to-text transcription (token is checked by the agent service). */
+export function agentTranscribeWsUrl(): string | null {
+  const token = tokenStorage.getAccessToken();
+  if (!token) return null;
+  const wsBase = AGENT_BASE_URL.replace(/^http/i, "ws");
+  return `${wsBase}/api/agent/transcribe/live?token=${encodeURIComponent(token)}`;
+}
+
 export interface AgentOption { value: string; label: string }
 export interface AgentQuestion {
   id: string;

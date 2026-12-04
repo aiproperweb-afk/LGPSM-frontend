@@ -9,6 +9,7 @@ import ChatHistory from "@/components/agent/ChatHistory";
 import AttachmentPanel, { cardUseWords, putCardOn, type HeldCard } from "@/components/agent/AttachmentPanel";
 import { answersFor, attachmentKind, bubbleText, cleanHistoryAssistantText, creatingEvent, eventPath, executingSubtextsFor, finished, heldCardNext, isDecision, STOPPED_WAITING, panelFor, readyToSend, stepMark, stepWords, threadKey } from "@/utils/agentChat";
 import { useAuth } from "@/context/AuthContext";
+import { useLiveVoiceInput } from "@/hooks/useLiveVoiceInput";
 
 type Bubble = { role: "user" | "assistant"; text: string };
 const heldKey = (userId: string) => `${threadKey(userId)}:card`;
@@ -224,8 +225,26 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     if (heldCard) void settleCard(res.reply, heldCard);
   };
 
+  const baseTextRef = useRef("");
+  const { voiceState, isListening, toggle: toggleVoice, stop: stopVoice } = useLiveVoiceInput({
+    onTranscript: useCallback((spoken: string) => {
+      const prefix = baseTextRef.current.trim();
+      setText([prefix, spoken].filter(Boolean).join(" "));
+    }, []),
+    onError: useCallback((msg: string) => setError(msg), []),
+  });
+
+  const handleToggleVoice = () => {
+    if (!isListening) {
+      setError(null);
+      baseTextRef.current = text;
+    }
+    toggleVoice();
+  };
+
   const attach = (file: File | undefined) => {
     if (!file || inFlightRef.current || busy) return;
+    stopVoice();
     const kind = attachmentKind(file);
     if (!kind) { setError("Attach an Excel guest list (.xlsx or .xls) or a card picture (JPG, PNG or WEBP)."); return; }
     setError(null);
@@ -235,6 +254,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
   const say = async (message: string) => {
     const clean = message.trim();
     if (!clean || busy || inFlightRef.current || attached) return;
+    stopVoice();
     const res = await ask(
       "Working on your request…",
       executingSubtextsFor("message", clean),
@@ -259,11 +279,12 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     box.style.height = `${Math.min(box.scrollHeight, 168)}px`;
   }, [text, bubbles.length]);
 
-  const startOver = () => { remember(null); setAttached(null); holdCard(null); setThreadId(null); setReply(null); setBubbles([]); setAnswers({}); setError(null); setText(""); setHistoryOpen(false); };
+  const startOver = () => { stopVoice(); remember(null); setAttached(null); holdCard(null); setThreadId(null); setReply(null); setBubbles([]); setAnswers({}); setError(null); setText(""); setHistoryOpen(false); };
 
   const openThread = async (id: string) => {
     setHistoryOpen(false);
     if (busy || restoring || id === threadId) return;
+    stopVoice();
     setAttached(null);
     holdCard(null);
     setRestoring(true);
@@ -341,6 +362,27 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         {canStop && (
           <button type="button" onClick={() => void say("stop")} className="h-10 shrink-0 px-3.5 rounded-xl border border-[#D0D5DD] bg-white text-sm font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer">Stop</button>
         )}
+        {!busy && (
+          <button
+            type="button"
+            onClick={handleToggleVoice}
+            disabled={!canType}
+            aria-pressed={isListening}
+            aria-label={isListening ? "Stop voice input" : "Start voice input"}
+            title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click to stop" : "Speak to Eventron"}
+            className={`size-10 shrink-0 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+              isListening
+                ? "bg-rose-600 hover:bg-rose-700 text-white animate-pulse"
+                : "text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
+            }`}
+          >
+            {isListening ? (
+              <svg aria-hidden className="size-4" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+            ) : (
+              <svg aria-hidden className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 1a3 3 0 00-3 3v7a3 3 0 006 0V4a3 3 0 00-3-3z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 10v1a7 7 0 01-14 0v-1M12 18v4m-4 0h8" /></svg>
+            )}
+          </button>
+        )}
         {busy ? (
           // keyed apart from Send, so the click that stops cannot submit the form
           <button key="stop" type="button" aria-label="Stop waiting" title="Stop waiting" onClick={() => waiting.current?.abort()} className="size-10 shrink-0 flex items-center justify-center rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white cursor-pointer">
@@ -352,7 +394,13 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
           </button>
         )}
       </div>
-      <p className="mt-2 px-1 text-xs text-[#6B6B6B] text-center">Enter to send, Shift + Enter for a new line. Nothing is created until you approve the plan.</p>
+      <p className="mt-2 px-1 text-xs text-[#6B6B6B] text-center">
+        {voiceState === "connecting"
+          ? "Connecting live voice transcription…"
+          : voiceState === "listening"
+            ? "Listening… speak naturally. Click the red mic button to stop."
+            : "Enter to send, Shift + Enter for a new line. Nothing is created until you approve the plan."}
+      </p>
     </form>
   );
 
