@@ -38,26 +38,36 @@ const bubblesOf = (reply: AgentReply): Bubble[] =>
       text: m.role === "assistant" ? cleanHistoryAssistantText(m.content) : m.content,
     }));
 
-/** Live task progress indicator with rotating task-related subtexts (no code). */
+/** Codex / Claude Code-style live task progress feed with animated steps (no code). */
 function ExecutingStatus({ label, subtexts }: { label: string; subtexts: string[] }) {
   const [idx, setIdx] = useState(0);
   useEffect(() => {
     if (subtexts.length <= 1) return;
-    const timer = setInterval(() => setIdx((i) => (i + 1) % subtexts.length), 1800);
+    const timer = setInterval(() => setIdx((i) => Math.min(i + 1, subtexts.length - 1)), 1500);
     return () => clearInterval(timer);
   }, [subtexts]);
-  const subtext = subtexts[idx % Math.max(1, subtexts.length)] || "";
   return (
-    <div role="status" className="flex items-start gap-4 text-[#15191C]">
-      <AssistantMark />
-      <div className="min-w-0 pt-0.5 space-y-1">
-        <p className="text-[15px] font-medium leading-6">{label}</p>
-        {subtext && (
-          <p className="flex items-center gap-2 text-xs text-[#6B6B6B]">
-            <span aria-hidden className="size-2 rounded-full bg-brand-primary animate-pulse shrink-0" />
-            <span>{subtext}</span>
-          </p>
-        )}
+    <div role="status" className="flex items-start gap-4 animate-fade-in">
+      <div className="relative shrink-0">
+        <AssistantMark />
+        <span aria-hidden className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-brand-primary ring-2 ring-white animate-ping" />
+      </div>
+      <div className="min-w-0 flex-1 rounded-xl border border-[#D6E4FF] bg-gradient-to-r from-[#F7FAFF] to-[#F0F5FF] px-4 py-3 space-y-2 shadow-2xs">
+        <div className="flex items-center gap-2">
+          <span aria-hidden className="size-3.5 rounded-full border-2 border-brand-primary border-t-transparent animate-spin shrink-0" />
+          <p className="text-sm font-semibold text-[#000B2C]">{label}</p>
+        </div>
+        <ul className="space-y-1 pl-0.5">
+          {subtexts.slice(0, idx + 1).map((step, i) => {
+            const done = i < idx;
+            return (
+              <li key={step} className={`flex items-center gap-2 text-xs transition-opacity duration-300 ${done ? "text-[#0F7A33]" : "text-[#1F65FF] font-medium"}`}>
+                <span aria-hidden className="w-3 text-center">{done ? "✓" : "›"}</span>
+                <span>{step}</span>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </div>
   );
@@ -276,19 +286,70 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
   };
 
   const baseTextRef = useRef("");
+  const textRef = useRef("");
+  const holdStartRef = useRef<number | null>(null);
   const sayRef = useRef<(msg: string) => Promise<void>>(async () => {});
   const { voiceState, isListening, start: startVoice, toggle: toggleVoice, stop: stopVoice } = useLiveVoiceInput({
     onTranscript: useCallback((spoken: string) => {
       const prefix = baseTextRef.current.trim();
-      setText([prefix, spoken].filter(Boolean).join(" "));
+      const combined = [prefix, spoken].filter(Boolean).join(" ");
+      textRef.current = combined;
+      setText(combined);
     }, []),
     onError: handleError,
     onSilenceCommit: useCallback((spoken: string) => {
-      if (modeRef.current !== "voice-to-voice") return;
+      // Do not auto-send mid-sentence while the user is holding push-to-talk.
+      if (modeRef.current !== "voice-to-voice" || holdStartRef.current !== null) return;
       const full = [baseTextRef.current.trim(), spoken].filter(Boolean).join(" ");
       if (full) void sayRef.current(full);
     }, []),
   });
+
+  useEffect(() => {
+    textRef.current = text;
+  }, [text]);
+
+  // Push-to-talk (hold Fn / Alt > 300ms -> release to send) or tap-to-toggle (quick press -> press again to send)
+  useEffect(() => {
+    const isPttKey = (e: KeyboardEvent) => e.key === "Fn" || e.code === "Fn" || (e.key === "Alt" && !e.ctrlKey && !e.metaKey);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isPttKey(e) || e.repeat) return;
+      if (modeRef.current !== "voice-to-voice" || busy || restoring || attached) return;
+      e.preventDefault();
+      if (!isListening) {
+        holdStartRef.current = Date.now();
+        unlockAudio();
+        stopSpeech();
+        setError(null);
+        baseTextRef.current = textRef.current;
+        void startVoice();
+      } else {
+        // Second tap while already listening: stop & send on keyup or immediately
+        holdStartRef.current = null;
+        stopVoice();
+        const spoken = textRef.current.trim();
+        if (spoken) void sayRef.current(spoken);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (!isPttKey(e)) return;
+      const startedAt = holdStartRef.current;
+      if (startedAt === null) return;
+      holdStartRef.current = null;
+      // Held for >= 300ms: release stops listening and sends automatically
+      if (Date.now() - startedAt >= 300 && isListening) {
+        stopVoice();
+        const spoken = textRef.current.trim();
+        if (spoken) void sayRef.current(spoken);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [attached, busy, isListening, restoring, startVoice, stopSpeech, stopVoice, unlockAudio]);
 
   const selectMode = (next: InteractionMode) => {
     modeRef.current = next;
@@ -406,6 +467,10 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
   const panel = panelFor(reply);
   const questions = reply?.questions ?? [];
   const decision = questions.length === 1 && isDecision(questions[0]) ? questions[0] : null;
+  const collectedEntries = Object.entries(reply?.collected ?? {});
+  const remainingCount = reply?.missing_fields?.length || questions.length;
+  const totalCount = collectedEntries.length + remainingCount;
+  const progressPct = totalCount > 0 ? Math.round((collectedEntries.length / totalCount) * 100) : 0;
 
   const empty = !restoring && bubbles.length === 0;
   const canType = !busy && !restoring && !attached;
@@ -505,10 +570,26 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
             <button
               type="button"
               onClick={handleToggleVoice}
+              onPointerDown={() => {
+                if (mode === "voice-to-voice" && !isListening && canType) {
+                  holdStartRef.current = Date.now();
+                }
+              }}
+              onPointerUp={() => {
+                const startedAt = holdStartRef.current;
+                if (startedAt !== null && Date.now() - startedAt >= 300 && isListening) {
+                  holdStartRef.current = null;
+                  stopVoice();
+                  const spoken = textRef.current.trim();
+                  if (spoken) void sayRef.current(spoken);
+                } else {
+                  holdStartRef.current = null;
+                }
+              }}
               disabled={!canType}
               aria-pressed={isListening}
               aria-label={isListening ? "Stop voice input" : "Start voice input"}
-              title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click to stop" : "Live voice-to-text"}
+              title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click or release to send" : "Live voice-to-text (hold Fn / Alt or tap)"}
               className={`size-10 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 isListening
                   ? "bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm"
@@ -534,9 +615,9 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         {voiceState === "connecting"
           ? "Connecting live voice transcription…"
           : voiceState === "listening"
-            ? "Listening… speak naturally. Click the pulsing waveform button to stop."
+            ? "Listening… speak naturally. Release Fn/Alt or tap the waveform to send."
             : mode === "voice-to-voice"
-              ? "Voice to Voice is on — tap the waveform to speak, and Lumi will reply aloud."
+              ? "Voice to Voice is on — hold or tap Fn (or Alt) or the waveform to speak, release to send."
               : mode === "text-to-voice"
                 ? "Text to Voice is on — Lumi will speak every reply aloud."
                 : "Enter to send, Shift + Enter for a new line. Nothing is created until you approve the plan."}
@@ -632,18 +713,43 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
 
         {panel === "questions" && !decision && !attached && (
           <form
-            className="rounded-xl border border-[#E5E7EB] bg-white p-5 sm:p-6 space-y-5 sm:ml-11"
+            className="rounded-xl border border-[#D6E4FF] bg-white p-5 sm:p-6 space-y-5 sm:ml-11 shadow-[0_4px_20px_rgba(31,101,255,0.06)] transition-all duration-300"
             onSubmit={(e) => { e.preventDefault(); if (readyToSend(questions, answers)) void answer(questions, answers); }}
           >
-            {Object.keys(reply?.collected ?? {}).length > 0 && (
-              <p className="rounded-lg bg-[#F8FAFC] border border-[#E5E7EB] px-3.5 py-2 text-xs text-[#4B4F52]">
-                <span className="font-medium text-[#15191C]">Details noted so far:</span>{" "}
-                {Object.entries(reply!.collected).map(([k, v]) => `${k}: ${v}`).join(" · ")}
-              </p>
+            {totalCount > 0 && (
+              <div className="space-y-2.5 pb-3 border-b border-[#EEF2F6]">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-[#4B4F52]">
+                    {reply?.intent === "CREATE_EVENT" ? "Event Setup Progress" : "Task Progress"}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E5ECFF] px-2.5 py-0.5 text-xs font-semibold text-brand-primary">
+                    {progressPct}% complete · {remainingCount} remaining
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EEF2F6]">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#1F65FF] to-[#38BDF8] transition-all duration-500 ease-out"
+                    style={{ width: `${Math.max(progressPct, 4)}%` }}
+                  />
+                </div>
+                {collectedEntries.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {collectedEntries.map(([k, v]) => (
+                      <span key={k} className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50/70 px-2 py-0.5 text-[11px] font-medium text-emerald-900">
+                        <span aria-hidden className="text-emerald-600">✓</span>
+                        <span className="text-emerald-700">{k}:</span>
+                        <span className="font-semibold truncate max-w-[180px]">{v}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
             {questions.map((q) => <QuestionField key={q.id} q={q} value={answers[q.id] ?? ""} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} disabled={!!busy} />)}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-xs text-[#6B6B6B]">Pick an option, type your answer, or use the paperclip below to attach a file.</p>
+              <p className="text-xs text-[#6B6B6B]">
+                Need: <span className="font-medium text-[#15191C]">{questions.map((q) => q.header).join(", ")}</span> · or attach a file below.
+              </p>
               <button type="submit" disabled={!!busy || !readyToSend(questions, answers)} className={primary}>Continue</button>
             </div>
           </form>

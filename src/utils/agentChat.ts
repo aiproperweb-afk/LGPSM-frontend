@@ -73,10 +73,17 @@ export function bubbleText(reply: AgentReply): string {
     if (isGuestTask) {
       return "I'd be happy to add that guest! Fill in their details below, or attach an Excel sheet using the paperclip button to import multiple guests at once.";
     }
+    const collectedCount = Object.keys(reply.collected ?? {}).length;
+    const missingCount = reply.missing_fields?.length || reply.questions.length;
+    const total = collectedCount + missingCount;
+    const pct = total > 0 ? Math.round((collectedCount / total) * 100) : 0;
+    const asking = reply.questions.map((q) => `**${q.header}**`).join(", ");
     if (reply.intent === "CREATE_EVENT") {
-      return "I'd love to help you set up this event! Share the details below, or just tell me in your own words.";
+      return collectedCount > 0
+        ? `Progress: **${pct}% complete** (${collectedCount}/${total} details saved). Next, please share ${asking} below.`
+        : `Let's set up your event! Please share ${asking} below, or tell me in your own words.`;
     }
-    return "I'd be happy to help with that! Share the details below so I can take care of it.";
+    return `To continue, please share ${asking} below.`;
   }
   const at = text.lastIndexOf(reply.questions[0].text);
   return at > 0 ? text.slice(0, at).trim() : text;

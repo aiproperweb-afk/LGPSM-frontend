@@ -44,7 +44,7 @@ test("a finished conversation is not reopened, an unfinished one is", () => {
 
 test("the bubble stops where the questions, which are drawn as controls, begin", () => {
   const ask = reply("needs_input", { questions: [q("title")], reply: "So far I have: Event name: X\n\nPlease answer:\n1. What is it called?\n   Options: a | b" });
-  assert.equal(bubbleText(ask), "I'd be happy to help with that! Share the details below so I can take care of it.");
+  assert.equal(bubbleText(ask), "To continue, please share **title** below.");
   const guestAsk = reply("needs_input", { questions: [q("task_guest_name")], reply: "Please answer:\n1. Guest name?" });
   assert.match(bubbleText(guestAsk), /attach an Excel sheet/i);
   assert.equal(cleanHistoryAssistantText("Happy to help!\n\nSo far I have:\n- Title: X\n\n1. Date?"), "Happy to help!");
