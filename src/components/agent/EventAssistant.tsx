@@ -390,7 +390,18 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     remember(finished(res.reply) ? null : id);
   };
 
-  const history = <ChatHistory threads={threads} failed={historyFailed && !threads} current={threadId} disabled={!!busy || restoring} onOpen={(id) => void openThread(id)} onNew={startOver} />;
+  const deleteThread = async (id: string) => {
+    if (busy || restoring) return;
+    const res = await agentService.remove(id);
+    if (!res.ok) {
+      setError(res.message);
+      return;
+    }
+    setThreads((prev) => (prev ? prev.filter((t) => t.thread_id !== id) : prev));
+    if (id === threadId) startOver();
+  };
+
+  const history = <ChatHistory threads={threads} failed={historyFailed && !threads} current={threadId} disabled={!!busy || restoring} onOpen={(id) => void openThread(id)} onNew={startOver} onDelete={(id) => void deleteThread(id)} />;
 
   const panel = panelFor(reply);
   const questions = reply?.questions ?? [];

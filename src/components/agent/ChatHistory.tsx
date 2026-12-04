@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { AgentThreadSummary } from "@/services/agentService";
 
 const when = (iso: string) => {
@@ -16,10 +16,30 @@ interface ChatHistoryProps {
   disabled: boolean;
   onOpen: (threadId: string) => void;
   onNew: () => void;
+  onDelete?: (threadId: string) => void;
 }
 
 /** The person's earlier conversations with the assistant */
-export default function ChatHistory({ threads, failed, current, disabled, onOpen, onNew }: ChatHistoryProps) {
+export default function ChatHistory({ threads, failed, current, disabled, onOpen, onNew, onDelete }: ChatHistoryProps) {
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuId) return;
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuId(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuId(null);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuId]);
+
   return (
     <nav aria-label="Chat history" className="flex h-full min-h-0 flex-col">
       <div className="p-3">
@@ -32,14 +52,66 @@ export default function ChatHistory({ threads, failed, current, disabled, onOpen
           : threads.length === 0 ? <p className="px-2 text-xs text-[#6B6B6B]">Nothing yet. Your conversations will appear here.</p>
           : (
             <ul className="space-y-1">
-              {threads.map((t) => (
-                <li key={t.thread_id}>
-                  <button type="button" onClick={() => onOpen(t.thread_id)} disabled={disabled} aria-current={t.thread_id === current ? "true" : undefined} className={`w-full rounded-md px-2.5 py-2 text-left cursor-pointer disabled:cursor-wait ${t.thread_id === current ? "bg-[#E5ECFF]" : "hover:bg-[#F2F5FC]"}`}>
-                    <span className={`block truncate text-sm ${t.thread_id === current ? "font-semibold text-brand-primary" : "text-[#15191C]"}`}>{t.title}</span>
-                    <span className="block text-xs text-[#8A8F98]">{when(t.updated_at)}{t.event_id ? " · Event created" : ""}</span>
-                  </button>
-                </li>
-              ))}
+              {threads.map((t) => {
+                const menuOpen = menuId === t.thread_id;
+                return (
+                  <li key={t.thread_id} className="group relative">
+                    <button
+                      type="button"
+                      onClick={() => onOpen(t.thread_id)}
+                      disabled={disabled}
+                      aria-current={t.thread_id === current ? "true" : undefined}
+                      className={`w-full rounded-md px-2.5 py-2 ${onDelete ? "pr-9" : ""} text-left cursor-pointer disabled:cursor-wait ${t.thread_id === current ? "bg-[#E5ECFF]" : "hover:bg-[#F2F5FC]"}`}
+                    >
+                      <span className={`block truncate text-sm ${t.thread_id === current ? "font-semibold text-brand-primary" : "text-[#15191C]"}`}>{t.title}</span>
+                      <span className="block text-xs text-[#8A8F98]">{when(t.updated_at)}{t.event_id ? " · Event created" : ""}</span>
+                    </button>
+                    {onDelete && (
+                      <div ref={menuOpen ? menuRef : null} className="absolute right-1.5 top-1/2 -translate-y-1/2">
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          aria-label={`Chat options for ${t.title}`}
+                          aria-haspopup="menu"
+                          aria-expanded={menuOpen}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setMenuId((cur) => (cur === t.thread_id ? null : t.thread_id));
+                          }}
+                          className={`size-7 flex items-center justify-center rounded-md text-[#6B6B6B] hover:bg-white hover:text-[#15191C] transition-opacity cursor-pointer disabled:opacity-40 ${
+                            menuOpen ? "opacity-100 bg-white shadow-xs" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                          }`}
+                        >
+                          <svg aria-hidden className="size-4" fill="currentColor" viewBox="0 0 24 24">
+                            <circle cx="12" cy="5" r="1.8" />
+                            <circle cx="12" cy="12" r="1.8" />
+                            <circle cx="12" cy="19" r="1.8" />
+                          </svg>
+                        </button>
+                        {menuOpen && (
+                          <div role="menu" className="absolute right-0 top-8 z-30 w-36 rounded-lg border border-[#E5E7EB] bg-white py-1 shadow-lg">
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setMenuId(null);
+                                onDelete(t.thread_id);
+                              }}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[#B42318] hover:bg-[#FEF3F2] cursor-pointer"
+                            >
+                              <svg aria-hidden className="size-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                              </svg>
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
       </div>

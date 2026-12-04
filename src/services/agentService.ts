@@ -131,7 +131,19 @@ export const agentService = {
   start: (message: string, organizerId?: string, signal?: AbortSignal) => call("/api/agent/threads", { method: "POST", signal, body: JSON.stringify({ message, ...(organizerId ? { organizer_id: organizerId } : {}) }) }),
   send: (threadId: string, body: { message?: string; answers?: Record<string, string>; organizerId?: string }, signal?: AbortSignal) =>
     call(`/api/agent/threads/${threadId}/messages`, { method: "POST", signal, body: JSON.stringify({ ...(body.message ? { message: body.message } : {}), ...(body.answers ? { answers: body.answers } : {}), ...(body.organizerId ? { organizer_id: body.organizerId } : {}) }) }),
-  read: (threadId: string) => call(`/api/agent/threads/${threadId}`),
+  read: (threadId: string) => call(`/api/agent/threads/${encodeURIComponent(threadId)}`),
+  remove: async (threadId: string): Promise<{ ok: true } | { ok: false; message: string }> => {
+    try {
+      const res = await signedFetch(`/api/agent/threads/${encodeURIComponent(threadId)}`, { method: "DELETE" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        return { ok: false, message: agentFailureMessage(res.status, typeof body?.detail === "string" ? body.detail : undefined) };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, message: UNREACHABLE };
+    }
+  },
   synthesizeSpeech: async (text: string, signal?: AbortSignal): Promise<{ ok: true; blob: Blob } | { ok: false; message: string }> => {
     try {
       const res = await signedFetch("/api/agent/tts", { method: "POST", body: JSON.stringify({ text }), signal });
