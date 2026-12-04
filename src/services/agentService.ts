@@ -132,4 +132,16 @@ export const agentService = {
   send: (threadId: string, body: { message?: string; answers?: Record<string, string>; organizerId?: string }, signal?: AbortSignal) =>
     call(`/api/agent/threads/${threadId}/messages`, { method: "POST", signal, body: JSON.stringify({ ...(body.message ? { message: body.message } : {}), ...(body.answers ? { answers: body.answers } : {}), ...(body.organizerId ? { organizer_id: body.organizerId } : {}) }) }),
   read: (threadId: string) => call(`/api/agent/threads/${threadId}`),
+  synthesizeSpeech: async (text: string, signal?: AbortSignal): Promise<{ ok: true; blob: Blob } | { ok: false; message: string }> => {
+    try {
+      const res = await signedFetch("/api/agent/tts", { method: "POST", body: JSON.stringify({ text }), signal });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        return { ok: false, message: typeof body?.detail === "string" ? body.detail : "Voice playback is unavailable right now." };
+      }
+      return { ok: true, blob: await res.blob() };
+    } catch {
+      return { ok: false, message: "Voice playback was interrupted." };
+    }
+  },
 };

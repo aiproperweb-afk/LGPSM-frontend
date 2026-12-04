@@ -10,9 +10,11 @@ import AttachmentPanel, { cardUseWords, putCardOn, type HeldCard } from "@/compo
 import { answersFor, attachmentKind, bubbleText, cleanHistoryAssistantText, creatingEvent, eventPath, executingSubtextsFor, finished, heldCardNext, isDecision, STOPPED_WAITING, panelFor, readyToSend, stepMark, stepWords, threadKey } from "@/utils/agentChat";
 import { useAuth } from "@/context/AuthContext";
 import { useLiveVoiceInput } from "@/hooks/useLiveVoiceInput";
+import { useVoicePlayback } from "@/hooks/useVoicePlayback";
 import AssistantMessageText from "@/components/agent/AssistantMessageText";
 
 type Bubble = { role: "user" | "assistant"; text: string };
+type InteractionMode = "text-to-text" | "text-to-voice" | "voice-to-voice";
 const heldKey = (userId: string) => `${threadKey(userId)}:card`;
 
 // Starting points shown on an empty conversation; picking one fills the box so it can be changed before sending
@@ -34,6 +36,71 @@ const bubblesOf = (reply: AgentReply): Bubble[] =>
       role: m.role as "user" | "assistant",
       text: m.role === "assistant" ? cleanHistoryAssistantText(m.content) : m.content,
     }));
+
+/** Professional 3-mode segmented switcher: Text to Text (default), Text to Voice, Voice to Voice. */
+function ModeSwitcher({ mode, onChange }: { mode: InteractionMode; onChange: (m: InteractionMode) => void }) {
+  const items: { id: InteractionMode; label: string; short: string; title: string; icon: React.ReactNode }[] = [
+    {
+      id: "text-to-text",
+      label: "Text to Text",
+      short: "Text",
+      title: "Text to Text: type and read replies",
+      icon: (
+        <svg aria-hidden className="size-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.9} d="M8 10h8M8 14h5m-8 6l1.5-3.5A8.5 8.5 0 1112 20.5H5z" />
+        </svg>
+      ),
+    },
+    {
+      id: "text-to-voice",
+      label: "Text to Voice",
+      short: "Read aloud",
+      title: "Text to Voice: type messages and hear Lumi speak replies",
+      icon: (
+        <svg aria-hidden className="size-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.9} d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+        </svg>
+      ),
+    },
+    {
+      id: "voice-to-voice",
+      label: "Voice to Voice",
+      short: "Voice",
+      title: "Voice to Voice: speak to Lumi and hear replies aloud",
+      icon: (
+        <svg aria-hidden className="size-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" />
+        </svg>
+      ),
+    },
+  ];
+  return (
+    <div role="radiogroup" aria-label="Interaction mode" className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-0.5">
+      {items.map((item) => {
+        const active = mode === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            title={item.title}
+            onClick={() => onChange(item.id)}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+              active
+                ? "bg-white text-brand-primary shadow-xs border border-[#D6E4FF]"
+                : "text-[#4B4F52] hover:text-[#15191C] border border-transparent"
+            }`}
+          >
+            {item.icon}
+            <span className="hidden sm:inline">{item.label}</span>
+            <span className="sm:hidden">{item.short}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 /** Live task progress indicator with rotating task-related subtexts (no code). */
 function ExecutingStatus({ label, subtexts }: { label: string; subtexts: string[] }) {
@@ -133,6 +200,10 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
   const inFlightRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(true);
+  const [mode, setMode] = useState<InteractionMode>("text-to-text");
+  const modeRef = useRef<InteractionMode>("text-to-text");
+  const handleError = useCallback((msg: string) => setError(msg), []);
+  const { loadingKey: ttsLoadingKey, speakingKey: ttsSpeakingKey, speak, stop: stopSpeech } = useVoicePlayback({ onError: handleError });
   const [threads, setThreads] = useState<AgentThreadSummary[] | null>(null);
   const [historyFailed, setHistoryFailed] = useState(false);
   // on a narrow screen the history is opened over the chat
@@ -199,9 +270,11 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     setThreadId(res.reply.thread_id);
     setReply(res.reply);
     setAnswers({});
-    setBubbles((b) => [...b, { role: "user", text: said }, { role: "assistant", text: bubbleText(res.reply) }]);
+    const replyText = bubbleText(res.reply);
+    setBubbles((b) => [...b, { role: "user", text: said }, { role: "assistant", text: replyText }]);
     remember(finished(res.reply) ? null : res.reply.thread_id);
     if (heldCard) void settleCard(res.reply, heldCard);
+    if ((modeRef.current === "text-to-voice" || modeRef.current === "voice-to-voice") && replyText) void speak("auto", replyText);
     return true;
   };
 
@@ -258,15 +331,27 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
       const prefix = baseTextRef.current.trim();
       setText([prefix, spoken].filter(Boolean).join(" "));
     }, []),
-    onError: useCallback((msg: string) => setError(msg), []),
+    onError: handleError,
   });
 
+  const selectMode = (next: InteractionMode) => {
+    modeRef.current = next;
+    setMode(next);
+    if (next === "text-to-text") stopSpeech();
+  };
+
   const handleToggleVoice = () => {
+    stopSpeech();
     if (!isListening) {
       setError(null);
       baseTextRef.current = text;
+      toggleVoice();
+      return;
     }
     toggleVoice();
+    if (modeRef.current === "voice-to-voice" && text.trim()) {
+      void say(text);
+    }
   };
 
   const attach = (file: File | undefined) => {
@@ -306,12 +391,13 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     box.style.height = `${Math.min(box.scrollHeight, 168)}px`;
   }, [text, bubbles.length]);
 
-  const startOver = () => { stopVoice(); remember(null); setAttached(null); holdCard(null); setThreadId(null); setReply(null); setBubbles([]); setAnswers({}); setError(null); setText(""); setHistoryOpen(false); };
+  const startOver = () => { stopVoice(); stopSpeech(); remember(null); setAttached(null); holdCard(null); setThreadId(null); setReply(null); setBubbles([]); setAnswers({}); setError(null); setText(""); setHistoryOpen(false); };
 
   const openThread = async (id: string) => {
     setHistoryOpen(false);
     if (busy || restoring || id === threadId) return;
     stopVoice();
+    stopSpeech();
     setAttached(null);
     holdCard(null);
     setRestoring(true);
@@ -439,6 +525,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <ModeSwitcher mode={mode} onChange={selectMode} />
             <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="px-3 py-1.5 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap">Chat history</button>
             {onClose && (
               <button type="button" onClick={onClose} aria-label="Close Lumi" className="size-8 flex items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 cursor-pointer">
@@ -451,7 +538,10 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         <PageHeader
           title="Lumi"
           actions={(
-            <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="mr-2 px-3.5 py-2 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap lg:hidden">Chat history</button>
+            <div className="mr-2 flex items-center gap-2">
+              <ModeSwitcher mode={mode} onChange={selectMode} />
+              <button type="button" onClick={() => setHistoryOpen((open) => !open)} aria-expanded={historyOpen} className="px-3.5 py-2 border border-[#E0E0E0] rounded-md text-xs font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer whitespace-nowrap lg:hidden">Chat history</button>
+            </div>
           )}
         />
       )}
@@ -493,7 +583,23 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
               ) : (
                 <div key={i} className="flex items-start gap-4">
                   <AssistantMark />
-                  <AssistantMessageText text={b.text} />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <AssistantMessageText text={b.text} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const msgKey = `msg-${i}`;
+                        if (ttsSpeakingKey === msgKey || ttsLoadingKey === msgKey) stopSpeech();
+                        else void speak(msgKey, b.text);
+                      }}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B6B6B] hover:text-brand-primary cursor-pointer"
+                    >
+                      <svg aria-hidden className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+                      </svg>
+                      {ttsLoadingKey === `msg-${i}` ? "Generating voice…" : ttsSpeakingKey === `msg-${i}` ? "Stop audio" : "Listen"}
+                    </button>
+                  </div>
                 </div>
               ))}
 
