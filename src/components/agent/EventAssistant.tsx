@@ -217,7 +217,14 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     setBubbles((b) => [...b, { role: "user", text: said }, { role: "assistant", text: replyText }]);
     remember(finished(res.reply) ? null : res.reply.thread_id);
     if (heldCard) void settleCard(res.reply, heldCard);
-    if ((modeRef.current === "text-to-voice" || modeRef.current === "voice-to-voice") && replyText) void speak("auto", replyText);
+    if ((modeRef.current === "text-to-voice" || modeRef.current === "voice-to-voice") && replyText) {
+      void speak("auto", replyText).then((completed) => {
+        if (completed && modeRef.current === "voice-to-voice" && !inFlightRef.current && !attached) {
+          baseTextRef.current = "";
+          void startVoice();
+        }
+      });
+    }
     return true;
   };
 
@@ -270,7 +277,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
 
   const baseTextRef = useRef("");
   const sayRef = useRef<(msg: string) => Promise<void>>(async () => {});
-  const { voiceState, isListening, toggle: toggleVoice, stop: stopVoice } = useLiveVoiceInput({
+  const { voiceState, isListening, start: startVoice, toggle: toggleVoice, stop: stopVoice } = useLiveVoiceInput({
     onTranscript: useCallback((spoken: string) => {
       const prefix = baseTextRef.current.trim();
       setText([prefix, spoken].filter(Boolean).join(" "));

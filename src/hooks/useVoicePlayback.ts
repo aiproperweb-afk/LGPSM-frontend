@@ -15,6 +15,7 @@ export function useVoicePlayback({ onError }: { onError: (message: string) => vo
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const urlRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const finishResolveRef = useRef<((completed: boolean) => void) | null>(null);
   const unlockedRef = useRef(false);
 
   const getAudio = useCallback(() => {
@@ -38,7 +39,7 @@ export function useVoicePlayback({ onError }: { onError: (message: string) => vo
     });
   }, [getAudio]);
 
-  const stop = useCallback(() => {
+  const stop = useCallback((completed = false) => {
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
@@ -56,56 +57,62 @@ export function useVoicePlayback({ onError }: { onError: (message: string) => vo
     }
     setLoadingKey(null);
     setSpeakingKey(null);
+    if (finishResolveRef.current) {
+      const resolve = finishResolveRef.current;
+      finishResolveRef.current = null;
+      resolve(completed);
+    }
   }, []);
 
-  useEffect(() => () => stop(), [stop]);
+  useEffect(() => () => stop(false), [stop]);
 
-  const speak = useCallback(async (key: string, text: string) => {
+  /** Speaks `text` and resolves `true` if playback completed naturally, `false` if interrupted or failed. */
+  const speak = useCallback(async (key: string, text: string): Promise<boolean> => {
     const clean = text.trim();
-    if (!clean) return;
-    stop();
+    if (!clean) return false;
+    stop(false);
 
     const controller = new AbortController();
     abortRef.current = controller;
     setLoadingKey(key);
 
     const res = await agentService.synthesizeSpeech(clean, controller.signal);
-    if (abortRef.current !== controller) return;
+    if (abortRef.current !== controller) return false;
     abortRef.current = null;
     setLoadingKey(null);
 
     if (!res.ok) {
       if (!controller.signal.aborted) onError(res.message);
-      return;
+      return false;
     }
 
     const audio = getAudio();
-    if (!audio) return;
+    if (!audio) return false;
 
     const url = URL.createObjectURL(res.blob);
     urlRef.current = url;
     audio.src = url;
     setSpeakingKey(key);
 
-    audio.onended = () => {
-      if (urlRef.current === url) stop();
-    };
-    audio.onerror = () => {
-      if (urlRef.current === url) {
-        stop();
-        onError("Could not play voice audio.");
-      }
-    };
-
-    try {
-      await audio.play();
-    } catch {
-      if (urlRef.current === url) {
-        stop();
-        onError("Browser blocked audio playback. Click Listen on the message to play.");
-      }
-    }
+    return new Promise<boolean>((resolve) => {
+      finishResolveRef.current = resolve;
+      audio.onended = () => {
+        if (urlRef.current === url) stop(true);
+      };
+      audio.onerror = () => {
+        if (urlRef.current === url) {
+          stop(false);
+          onError("Could not play voice audio.");
+        }
+      };
+      void audio.play().catch(() => {
+        if (urlRef.current === url) {
+          stop(false);
+          onError("Browser blocked audio playback. Click Listen on the message to play.");
+        }
+      });
+    });
   }, [getAudio, onError, stop]);
 
-  return { loadingKey, speakingKey, speak, stop, unlock };
+  return { loadingKey, speakingKey, speak, stop: () => stop(false), unlock };
 }

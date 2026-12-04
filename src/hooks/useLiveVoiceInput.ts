@@ -5,6 +5,28 @@ import { agentTranscribeWsUrl } from "@/services/agentService";
 
 const TARGET_SAMPLE_RATE = 16000;
 
+interface BrowserSpeechResultList {
+  length: number;
+  [index: number]: { isFinal: boolean; 0: { transcript: string } };
+}
+interface BrowserSpeechRecognition {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((e: { resultIndex: number; results: BrowserSpeechResultList }) => void) | null;
+  onerror: ((e: { error?: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+type SpeechRecognitionCtor = new () => BrowserSpeechRecognition;
+
+function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor };
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+}
+
 function downsampleToInt16(input: Float32Array, inputRate: number): ArrayBuffer {
   if (inputRate === TARGET_SAMPLE_RATE) {
     const out = new Int16Array(input.length);
@@ -32,8 +54,8 @@ function downsampleToInt16(input: Float32Array, inputRate: number): ArrayBuffer 
 export type VoiceState = "idle" | "connecting" | "listening";
 
 /**
- * Streams 16kHz PCM microphone audio to the Agentic AI WebSocket (`/api/agent/transcribe/live`)
- * and emits live interim + finalized transcription text.
+ * Streams 16kHz PCM microphone audio to the Agentic AI WebSocket (`/api/agent/transcribe/live`),
+ * falling back to browser SpeechRecognition if the WebSocket cannot connect, and emits live transcripts.
  */
 export function useLiveVoiceInput({
   onTranscript,
@@ -49,6 +71,7 @@ export function useLiveVoiceInput({
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const readyRef = useRef(false);
   const errorShownRef = useRef(false);
   const connectTimerRef = useRef<number | null>(null);
@@ -69,6 +92,14 @@ export function useLiveVoiceInput({
     if (silenceTimerRef.current !== null) {
       window.clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
+    }
+    if (recognitionRef.current) {
+      const rec = recognitionRef.current;
+      recognitionRef.current = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      try { rec.stop(); } catch { /* ignore */ }
     }
     if (processorRef.current) {
       processorRef.current.disconnect();
@@ -97,6 +128,72 @@ export function useLiveVoiceInput({
   }, []);
 
   useEffect(() => () => stop(), [stop]);
+
+  const emitTranscript = useCallback(() => {
+    const combined = [committedRef.current.trim(), interimRef.current.trim()].filter(Boolean).join(" ");
+    onTranscript(combined);
+    if (silenceTimerRef.current !== null) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    if (combined && onSilenceCommitRef.current) {
+      silenceTimerRef.current = window.setTimeout(() => {
+        const finalSpoken = [committedRef.current.trim(), interimRef.current.trim()].filter(Boolean).join(" ");
+        if (finalSpoken && onSilenceCommitRef.current) {
+          stop();
+          onSilenceCommitRef.current(finalSpoken);
+        }
+      }, 1600);
+    }
+  }, [onTranscript, stop]);
+
+  const startBrowserFallback = useCallback((): boolean => {
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) return false;
+    try {
+      const rec = new Ctor();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = typeof navigator !== "undefined" ? navigator.language || "en-US" : "en-US";
+      recognitionRef.current = rec;
+      setVoiceState("listening");
+
+      rec.onresult = (event) => {
+        let finalSeg = "";
+        let interimSeg = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const item = event.results[i];
+          const text = item[0]?.transcript || "";
+          if (item.isFinal) finalSeg += text;
+          else interimSeg += text;
+        }
+        if (finalSeg.trim()) {
+          committedRef.current = [committedRef.current.trim(), finalSeg.trim()].filter(Boolean).join(" ");
+        }
+        interimRef.current = interimSeg;
+        emitTranscript();
+      };
+
+      rec.onerror = (event) => {
+        if (recognitionRef.current !== rec) return;
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          onError("Microphone access was denied. Please allow microphone permission in your browser.");
+        } else if (event.error !== "aborted" && event.error !== "no-speech") {
+          onError("Voice recognition was interrupted. Please try again.");
+        }
+        stop();
+      };
+
+      rec.onend = () => {
+        if (recognitionRef.current === rec) stop();
+      };
+
+      rec.start();
+      return true;
+    } catch {
+      return false;
+    }
+  }, [emitTranscript, onError, stop]);
 
   const start = useCallback(async () => {
     if (voiceState !== "idle") return;
@@ -139,31 +236,21 @@ export function useLiveVoiceInput({
     const ws = new WebSocket(wsUrl);
     ws.binaryType = "arraybuffer";
     wsRef.current = ws;
-    connectTimerRef.current = window.setTimeout(() => {
-      if (!readyRef.current && wsRef.current === ws) {
-        errorShownRef.current = true;
-        onError("Live voice transcription took too long to connect. Please try again.");
-        stop();
-      }
-    }, 15000);
 
-    const emit = () => {
-      const combined = [committedRef.current.trim(), interimRef.current.trim()].filter(Boolean).join(" ");
-      onTranscript(combined);
-      if (silenceTimerRef.current !== null) {
-        window.clearTimeout(silenceTimerRef.current);
-        silenceTimerRef.current = null;
-      }
-      if (combined && onSilenceCommitRef.current) {
-        silenceTimerRef.current = window.setTimeout(() => {
-          const finalSpoken = [committedRef.current.trim(), interimRef.current.trim()].filter(Boolean).join(" ");
-          if (finalSpoken && onSilenceCommitRef.current) {
-            stop();
-            onSilenceCommitRef.current(finalSpoken);
-          }
-        }, 1600);
+    const fallbackOrFail = (message: string) => {
+      if (readyRef.current || errorShownRef.current) return;
+      stop();
+      if (!startBrowserFallback()) {
+        errorShownRef.current = true;
+        onError(message);
       }
     };
+
+    connectTimerRef.current = window.setTimeout(() => {
+      if (!readyRef.current && wsRef.current === ws) {
+        fallbackOrFail("Live voice transcription took too long to connect. Please try again.");
+      }
+    }, 10000);
 
     ws.onmessage = (event) => {
       try {
@@ -179,20 +266,18 @@ export function useLiveVoiceInput({
         }
         if (msg.type === "interim" && typeof msg.text === "string") {
           interimRef.current = msg.text;
-          emit();
+          emitTranscript();
           return;
         }
         if (msg.type === "final" && typeof msg.text === "string") {
           const piece = msg.text.trim();
           if (piece) committedRef.current = [committedRef.current.trim(), piece].filter(Boolean).join(" ");
           interimRef.current = "";
-          emit();
+          emitTranscript();
           return;
         }
         if (msg.type === "error") {
-          errorShownRef.current = true;
-          onError(msg.message || "Voice transcription failed.");
-          stop();
+          fallbackOrFail(msg.message || "Voice transcription failed.");
         }
       } catch {
         /* ignore malformed frame */
@@ -200,20 +285,22 @@ export function useLiveVoiceInput({
     };
 
     ws.onerror = () => {
-      // Wait for onclose so we can surface the server's close code/reason if available.
+      // Wait for onclose so we can fall back or surface the close reason.
     };
 
     ws.onclose = (event) => {
       if (wsRef.current === ws) {
         if (!readyRef.current && !errorShownRef.current) {
-          errorShownRef.current = true;
           if (event.code === 4401) {
+            errorShownRef.current = true;
             onError("Your sign-in is no longer valid. Please sign in again.");
+            stop();
           } else {
-            onError(event.reason || "Could not connect to live voice transcription.");
+            fallbackOrFail(event.reason || "Could not connect to live voice transcription.");
           }
+        } else {
+          stop();
         }
-        stop();
       }
     };
 
@@ -233,15 +320,14 @@ export function useLiveVoiceInput({
       source.connect(processor);
       processor.connect(audioCtx.destination);
     } catch {
-      onError("Could not start microphone audio stream.");
-      stop();
+      fallbackOrFail("Could not start microphone audio stream.");
     }
-  }, [onError, onTranscript, stop, voiceState]);
+  }, [emitTranscript, onError, startBrowserFallback, stop, voiceState]);
 
   const toggle = useCallback(() => {
     if (voiceState === "idle") void start();
     else stop();
   }, [start, stop, voiceState]);
 
-  return { voiceState, isListening: voiceState !== "idle", toggle, stop };
+  return { voiceState, isListening: voiceState !== "idle", start, toggle, stop };
 }
