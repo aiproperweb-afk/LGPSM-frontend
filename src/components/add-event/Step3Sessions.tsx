@@ -1,5 +1,8 @@
 "use client";
 
+import UploadProgressBar from "@/components/common/UploadProgressBar";
+import { useExcelLoading } from "@/hooks/useExcelLoading";
+import { whileLoadingExcel } from "@/utils/excelLoading";
 import React from "react";
 import CustomDropdown from "@/components/common/CustomDropdown";
 import { AccessControl, DraftErrors, DraftSession, createSessionDraft } from "./eventDraft";
@@ -100,6 +103,9 @@ export default function Step3Sessions({
 }: Step3SessionsProps) {
   const [fileError, setFileError] = React.useState<Record<string, string | undefined>>({});
   const { confirm } = useAlert();
+  const { loading: fileLoading } = useExcelLoading();
+  // the session whose file the loading bar belongs to
+  const [loadingKey, setLoadingKey] = React.useState<string | null>(null);
 
   const updateSession = (key: string, patch: Partial<DraftSession>) => {
     onSessionsChange(sessions.map((s) => (s.key === key ? { ...s, ...patch } : s)));
@@ -124,9 +130,10 @@ export default function Step3Sessions({
   const [repeatAsk, setRepeatAsk] = React.useState<{ repeats: RepeatedGuest[]; accept: () => void } | null>(null);
   const handleFile = async (session: DraftSession, file: File) => {
     setFileError((prev) => ({ ...prev, [session.key]: undefined }));
+    setLoadingKey(session.key);
     try {
       const expected = expectedColumnsFor(templateColumns ?? {});
-      const parsed = await parseInviteeSheet(file, [], expected);
+      const parsed = await whileLoadingExcel(file.name, () => parseInviteeSheet(file, [], expected));
       if (parsed.missingColumns.length > 0) {
         setFileError((prev) => ({ ...prev, [session.key]: missingColumnsMessage(parsed.missingColumns) }));
         return;
@@ -307,11 +314,12 @@ export default function Step3Sessions({
                   return <span className={labelClass}>Add Invitees List {mustAdd ? <span className="text-red-500">*</span> : <span className="font-normal text-[#828282]">(optional)</span>}</span>;
                 })()}
                 <div className={`flex items-center bg-[#FAFAFA] border rounded-md p-1 min-w-0 ${fileError[sess.key] || (errors[`session:${sess.key}:invitees`] && !fileInfo) ? "border-rose-400" : "border-[#E0E0E0]"}`}>
-                  <label className="px-4 py-2 bg-white border border-[#E0E0E0] hover:bg-gray-50 text-gray-800 text-sm font-medium rounded cursor-pointer shrink-0">
+                  <label aria-disabled={fileLoading} className={`px-4 py-2 bg-white border border-[#E0E0E0] text-gray-800 text-sm font-medium rounded shrink-0 ${fileLoading ? "opacity-50 cursor-not-allowed" : "hover:bg-gray-50 cursor-pointer"}`}>
                     Choose File
                     <input
                       type="file"
                       accept=".xls,.xlsx"
+                      disabled={fileLoading}
                       className="sr-only"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
@@ -344,6 +352,7 @@ export default function Step3Sessions({
                     )}
                   </div>
                 </div>
+                {sess.key === loadingKey && !submitting && <UploadProgressBar className="mt-2" />}
                 {errors[`session:${sess.key}:invitees`] && !fileInfo && <p className="mt-1 text-xs font-medium text-rose-600">{errors[`session:${sess.key}:invitees`]}</p>}
                 {fileInfo && <p className="mt-1 text-xs text-[#6B6B6B]">These invitees are added to the event's list when you create the event. People who appear twice are imported once.</p>}
                 {(() => {
@@ -387,6 +396,7 @@ export default function Step3Sessions({
         <span aria-hidden>+</span> Add Sessions
       </button>
 
+      {submitting && <UploadProgressBar className="mb-3" />}
       {!readOnly && <div className="pt-4 border-t border-[#E5E5E5] flex flex-col sm:flex-row sm:items-center justify-end gap-3">
         {!Object.values(sessionFiles).some(Boolean) && existingLists.length === 0 && (
           <Checkbox id="skip-invitees" checked={skipInvitees} onChange={onSkipInviteesChange}>

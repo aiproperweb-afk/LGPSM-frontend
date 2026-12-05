@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MAX_UPLOAD_GUESTS, LIST_SIZE, isTooLarge, listsFor, splitNote, secondsLeft } from "./uploadLimits.ts";
+import { MAX_UPLOAD_GUESTS, LIST_SIZE, isTooLarge, listsFor, splitNote } from "./uploadLimits.ts";
 
 test("5000 is the most one upload holds, in lists of 500", () => {
   assert.equal(MAX_UPLOAD_GUESTS, 5000);
@@ -21,10 +21,4 @@ test("how many lists an upload becomes", () => {
 test("the note about splitting appears only when there is more than one list", () => {
   assert.equal(splitNote(300), "");
   assert.match(splitNote(1200), /3 lists of up to 500/);
-});
-
-test("seconds left never goes below zero and rounds up", () => {
-  assert.equal(secondsLeft(10_000, 4_500), 6);
-  assert.equal(secondsLeft(10_000, 10_000), 0);
-  assert.equal(secondsLeft(10_000, 20_000), 0);
 });

@@ -1,5 +1,8 @@
 "use client";
 
+import UploadProgressBar from "@/components/common/UploadProgressBar";
+import { useExcelLoading } from "@/hooks/useExcelLoading";
+import { whileLoadingExcel } from "@/utils/excelLoading";
 import { useAlert } from "@/context/AlertContext";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import PopupMessage from "@/components/common/PopupMessage";
@@ -246,6 +249,7 @@ export default function EventSessionsPage() {
   };
 
   const [tooLarge, setTooLarge] = useState<number | null>(null);
+  const { loading: fileLoading } = useExcelLoading();
   const [previewUpload, setPreviewUpload] = useState<{ file: File; rows: InviteeSheetRow[] } | null>(null);
   // the same email or mobile twice in the file: the file is kept only if the organizer confirms
   const [repeatAsk, setRepeatAsk] = useState<{ repeats: RepeatedGuest[]; file: File } | null>(null);
@@ -256,7 +260,7 @@ export default function EventSessionsPage() {
     setFormError(null);
     try {
       const expected = expectedColumnsFor(sampleColumns);
-      const parsed = await parseInviteeSheet(file, [], expected, keepAllColumns);
+      const parsed = await whileLoadingExcel(file.name, () => parseInviteeSheet(file, [], expected, keepAllColumns));
       if (parsed.missingColumns.length > 0) {
         setUploadedFileName("");
         setUploadedFile(null);
@@ -701,12 +705,13 @@ export default function EventSessionsPage() {
                 <div>
                   <label className="block text-sm font-medium text-[#15191C] mb-1.5">{editingId ? "Change Invitees List" : "Add Invitees List"} <span className="font-normal text-[#6B6B6B]">(optional)</span></label>
                   <div className="border border-[#E0E0E0] rounded-md flex items-center bg-[#FAFAFA] overflow-hidden min-h-[47px]">
-                    <button type="button" onClick={askForFile} className="self-stretch flex items-center px-4 bg-[#EDEDED] hover:bg-[#E3E3E3] text-[#4B4F52] text-xs font-medium cursor-pointer transition-colors border-r border-[#E0E0E0]">
+                    <button type="button" onClick={askForFile} disabled={fileLoading} className="self-stretch flex items-center px-4 bg-[#EDEDED] hover:bg-[#E3E3E3] text-[#4B4F52] text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors border-r border-[#E0E0E0]">
                       Choose File
                     </button>
                     <input ref={fileInput} type="file" accept=".xlsx,.xls" onChange={handleFileUpload} className="hidden" />
                     <span className="px-3 text-xs text-[#6B6B6B] truncate">{uploadedFileName || "No file chosen"}</span>
                   </div>
+                  <UploadProgressBar className="mt-2" />
                   <p className="mt-1.5 text-xs text-[#6B6B6B]">{editingId
                     ? "Choosing a file replaces this session's list: guests who are not in the new file are taken off this session, and new guests are added. People already invited are never removed."
                     : "The invitees are added to this event's existing list. Nobody already on it is removed, and people already invited are not imported again."}</p>

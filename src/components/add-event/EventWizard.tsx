@@ -25,7 +25,7 @@ import { suggestTemplate, SuggestableTemplate } from "@/utils/templateSuggestion
 import { rowProblem, rowsToSheetFile } from "@/utils/inviteeSheet";
 import { excelColumnsFor, headerFor } from "@/utils/inviteeFields";
 import { inviteeService, type InviteeSetInfo } from "@/services/inviteeService";
-import { InvitationType, isPrintOnly, CARD_DISPLAY_DEFAULTS, cardDisplayOfDraft, isStaticTemplate, titleLimitOf, DraftErrors, EventDraft, SelectedTemplate, applyEventWindow, stepOfError, validateEventDraft } from "./eventDraft";
+import { InvitationType, isPrintOnly, CARD_DISPLAY_DEFAULTS, cardDisplayOfDraft, DEFAULT_EVENT_HOURS, isStaticTemplate, titleLimitOf, DraftErrors, EventDraft, SelectedTemplate, applyEventWindow, stepOfError, validateEventDraft } from "./eventDraft";
 import { DraftStatus } from "@/hooks/useFormDraft";
 import { useAlert } from "@/context/AlertContext";
 import { sessionTimeProblem, sessionsOutsideEvent } from "@/utils/sessionWindow";
@@ -363,9 +363,9 @@ export default function EventWizard({
     if (!target) return;
     if (target.kind === "event") {
       if (target.field === "rsvpDeadline") patch({ rsvpDeadline: iso });
-      // choosing the start sets the end to the same time the next day; the end can still be changed afterwards
+      // choosing the start sets the end a couple of hours later; the end can still be changed afterwards
       else {
-        const windowPatch = target.field === "start" ? { start: iso, end: new Date(new Date(iso).getTime() + 24 * 60 * 60 * 1000).toISOString() } : { [target.field]: iso };
+        const windowPatch = target.field === "start" ? { start: iso, end: new Date(new Date(iso).getTime() + DEFAULT_EVENT_HOURS * 60 * 60 * 1000).toISOString() } : { [target.field]: iso };
         const next = applyEventWindow(draft, windowPatch);
         setDraft(() => next);
         // sessions with their own times can be left outside the new dates: tell the organizer which ones

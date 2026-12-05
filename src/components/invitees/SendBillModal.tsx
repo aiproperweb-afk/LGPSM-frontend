@@ -101,12 +101,12 @@ export default function SendBillModal({ quote, kind = "send", busy, error, onCan
           {(!messages || admin) && (
           <p role="status" className="mt-3 rounded-md border border-[#C7D7FE] bg-[#EEF4FF] px-3 py-2 text-[13px] text-[#1D3A8A]">
             {!messages
-              ? <>Printed cards are charged. A guest already paid for on WhatsApp is not charged again.</>
+              ? <>Printed cards are charged. A guest already paid for is not charged again.</>
               : settling
                   ? <>Records everything <b className="break-words">{organizer}</b> owes on this event so far{settleOnly ? "" : ", including these guests"}. Guests added later are charged again.</>
                   : choice === "later"
                     ? <>The invitations go out now. <b className="break-words">{organizer}</b> must pay by <b>{deadline}</b>, and is reminded 3 days and 1 day before, and if it is overdue.</>
-                    : <>WhatsApp invitations are charged to <b className="break-words">{organizer}</b>. Nothing goes out on WhatsApp until they pay from their Billing page.</>}
+                    : <>These invitations are charged to <b className="break-words">{organizer}</b>. They go out after payment from the Billing page.</>}
           </p>
           )}
           <p className="py-4 text-base font-medium text-[#15191C] border-b border-[#EAEAEA]">Payment Info</p>

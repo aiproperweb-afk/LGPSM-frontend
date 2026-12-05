@@ -237,9 +237,12 @@ export function createSessionDraft(name: string, start: string, end: string): Dr
   };
 }
 
+/** How long an event is taken to last until its end is set */
+export const DEFAULT_EVENT_HOURS = 2;
+
 export function createEmptyEventDraft(): EventDraft {
   const start = nextWholeHourIso();
-  const end = addHours(start, 4);
+  const end = addHours(start, DEFAULT_EVENT_HOURS);
   return {
     organizerIds: [],
     title: "",

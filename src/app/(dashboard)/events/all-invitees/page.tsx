@@ -185,7 +185,7 @@ function AllInvitees() {
                         <th className="h-[46px] px-2.5 font-medium">Status</th>
                         {foodTitle && (
                           <th className="h-[46px] px-2.5 py-1 font-medium whitespace-nowrap align-middle">
-                            <ColumnPicker label="Food Preference" ariaLabel="Food question shown in the Food Preference column" value={foodTitle} options={foodTitles.map((t) => ({ value: t, label: t }))} onChange={setFoodView} />
+                            <ColumnPicker ariaLabel="Food question shown in this column" value={foodTitle} options={foodTitles.map((t) => ({ value: t, label: t }))} onChange={setFoodView} />
                           </th>
                         )}
                       </tr>

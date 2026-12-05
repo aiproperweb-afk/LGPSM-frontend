@@ -1,4 +1,5 @@
 import { listAllPages } from "./listAll";
+import { whileLoadingExcel } from "@/utils/excelLoading";
 import { apiClient, ApiResponse } from "./apiClient";
 
 export interface SessionAccessItem {
@@ -92,6 +93,11 @@ export interface InviteeSetInfo {
   locked: boolean;
   lockReasons: { sentGuests: number; answeredRsvp: number; checkedIn: number } | null;
   replaceableGuests: number;
+  /** Whether the list can be deleted now, and why not */
+  deletable?: boolean;
+  deleteBlockedReason?: string | null;
+  /** A session that keeps another session's guests: changed through that session */
+  shared?: boolean;
 }
 
 export type DeliveryState = "NOT_SENT" | "SENT" | "FAILED" | "UNKNOWN";
@@ -130,6 +136,8 @@ export interface ImportPreview {
   failedKept: number;
   unknownKept: number;
   wouldSetAside: number;
+  /** guests who would leave the chosen session but stay in others */
+  removedFromSession?: number;
   preservedSets: number;
   rejectedRows: number;
   errors: { row: number; error: string }[];
@@ -241,8 +249,8 @@ export const inviteeService = {
     return apiClient(`/api/v1/events/${eventId}/invitees/sets`, { method: "GET" }, true);
   },
 
-  /** Deletes an open uploaded list together with its never-contacted guests; the list stays as history. A locked list is refused. */
-  async removeList(eventId: string, setId: string): Promise<ApiResponse> {
+  /** Deletes a list: guests with no other list or session leave the event. The server refuses it before the event is over once guests were contacted. */
+  async removeList(eventId: string, setId: string): Promise<ApiResponse<{ guestsRemoved: number; guestsKept: number; session: string | null }>> {
     return apiClient(`/api/v1/events/${eventId}/invitees/sets/${setId}`, { method: "DELETE" }, true);
   },
 
@@ -269,14 +277,15 @@ export const inviteeService = {
     if (sessionId) formData.append("sessionId", sessionId);
     formData.append("file", file);
 
-    return apiClient<ImportExcelResult>(
+    // the loading bar covers every upload, from wherever it was started
+    return whileLoadingExcel(file.name, () => apiClient<ImportExcelResult>(
       `/api/v1/events/${eventId}/invitees/import`,
       {
         method: "POST",
         body: formData,
       },
       true
-    );
+    ));
   },
 
   /**

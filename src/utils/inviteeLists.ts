@@ -16,7 +16,7 @@ export function stateExplanation(set: { locked: boolean; lockReasons: { sentGues
       set.lockReasons.answeredRsvp ? plural(set.lockReasons.answeredRsvp, "RSVP answered", "RSVPs answered") : "",
       set.lockReasons.checkedIn ? plural(set.lockReasons.checkedIn, "guest checked in", "guests checked in") : "",
     ].filter(Boolean);
-    return `Locked: ${parts.join(", ")}. The whole list is kept as it is, including guests who have not been sent anything yet.`;
+    return `Locked: ${parts.join(", ")}. It can be renamed, and deleted after the event is over.`;
   }
   const notes = [
     set.failed ? `${plural(set.failed, "guest has a failed send", "guests have failed sends")} (kept, can be retried)` : "",
@@ -33,33 +33,22 @@ export const DELIVERY_LABEL: Record<string, string> = { NOT_SENT: "Not sent", SE
 
 export interface PreviewLike {
   totalRows: number; validNew: number; duplicateRows: number; matchedExistingGuests: number; existingActive: number;
-  lockedGuestsKept: number; lockedInvitedKept?: number; lockedNotInvitedKept?: number; failedKept: number; unknownKept: number; wouldSetAside: number; rejectedRows: number;
+  lockedGuestsKept: number; lockedInvitedKept?: number; lockedNotInvitedKept?: number; failedKept: number; unknownKept: number; wouldSetAside: number; removedFromSession?: number; rejectedRows: number;
   errors: { row: number; error: string }[];
 }
 
 const guests = (n: number) => `${n} ${n === 1 ? "guest" : "guests"}`;
 
-/** The lines shown under each choice in the Replace / Append dialog. */
-export function previewLines(p: PreviewLike, mode: "REPLACE" | "APPEND"): string[] {
-  const out = [`${guests(p.validNew)} will be added`];
-  if (p.matchedExistingGuests || p.duplicateRows) {
-    const parts = [p.matchedExistingGuests ? `${p.matchedExistingGuests} already on the list` : "", p.duplicateRows ? `${p.duplicateRows} repeated in the file` : ""].filter(Boolean);
-    out.push(`${parts.join(", ")} (not added again)`);
-  }
-  if (p.rejectedRows - p.duplicateRows > 0) out.push(`${p.rejectedRows - p.duplicateRows} ${p.rejectedRows - p.duplicateRows === 1 ? "row has" : "rows have"} a problem and will be skipped`);
-  if (mode === "REPLACE") {
-    out.push(p.wouldSetAside ? `${guests(p.wouldSetAside)} ${p.wouldSetAside === 1 ? "who was" : "who were"} never invited will be removed` : "No one will be removed");
-    if (p.lockedInvitedKept !== undefined) {
-      // already-invited guests and the not-yet-invited guests of a sent list are different people: say so, so the numbers match the header
-      if (p.lockedInvitedKept) out.push(`${guests(p.lockedInvitedKept)} already invited stay${p.lockedInvitedKept === 1 ? "s" : ""} exactly as ${p.lockedInvitedKept === 1 ? "it is" : "they are"}`);
-      if (p.lockedNotInvitedKept) out.push(`${guests(p.lockedNotInvitedKept)} not yet invited in an already-sent list also stay${p.lockedNotInvitedKept === 1 ? "s" : ""} (a sent list is kept whole)`);
-    } else if (p.lockedGuestsKept) out.push(`${guests(p.lockedGuestsKept)} in already-sent lists ${p.lockedGuestsKept === 1 ? "stays" : "stay"} exactly as ${p.lockedGuestsKept === 1 ? "it is" : "they are"}`);
-    if (p.failedKept) out.push(`${guests(p.failedKept)} with a failed send ${p.failedKept === 1 ? "stays" : "stay"} and can be retried`);
-    if (p.unknownKept) out.push(`${guests(p.unknownKept)} with an unresolved delivery ${p.unknownKept === 1 ? "stays" : "stay"} (${p.unknownKept === 1 ? "they may" : "they may"} have received it)`);
-  } else {
-    out.push(`All ${p.existingActive} current ${p.existingActive === 1 ? "guest stays" : "guests stay"}`);
-  }
-  return out;
+/** One line on what a choice would do */
+export function answerLine(p: PreviewLike, mode: "REPLACE" | "APPEND"): string {
+  const skipped = p.rejectedRows;
+  const removed = p.wouldSetAside + (p.removedFromSession ?? 0);
+  return [
+    `${p.validNew} new`,
+    p.matchedExistingGuests ? `${p.matchedExistingGuests} already on the event` : "",
+    mode === "REPLACE" && removed ? `${removed} removed` : "no one removed",
+    skipped ? `${skipped} ${skipped === 1 ? "row" : "rows"} skipped` : "",
+  ].filter(Boolean).join(" · ");
 }
 
 /** The preview is a forecast: the real import checks again. When the two differ, say so plainly. */

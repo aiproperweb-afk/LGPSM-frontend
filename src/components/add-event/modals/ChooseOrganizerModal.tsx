@@ -48,12 +48,20 @@ export default function ChooseOrganizerModal({ onChoose, onLeave }: { onChoose: 
           </label>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-3 space-y-2 min-h-[200px]" role="radiogroup" aria-label="Organizer">
-          <button type="button" role="radio" aria-checked={picked === null} onClick={() => setPicked(null)} className={row(picked === null)}>
-            <span className="min-w-0">
-              <span className="block text-sm font-semibold text-[#15191C]">My admin account</span>
-              <span className="block text-xs text-[#6B6B6B]">The event is created under your own account, with no organizer.</span>
+          {/* drawn unlike an organizer's row, so it is not taken for an organizer called "My admin account" */}
+          <button type="button" role="radio" aria-checked={picked === null} onClick={() => setPicked(null)} className={`flex w-full items-center gap-3 rounded-md border-2 px-3 py-3 text-left cursor-pointer bg-[#EEF3FF] ${picked === null ? "border-[#1F65FF]" : "border-dashed border-[#8FB0FF] hover:border-[#1F65FF]"}`}>
+            <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#1F65FF] text-white">
+              <svg className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-[#1F4FCC]">My admin account</span>
+                <span className="rounded-full bg-[#1F65FF] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">You</span>
+              </span>
+              <span className="block text-xs text-[#3D4A66]">Not an organizer. The event is created under your own account.</span>
             </span>
           </button>
+          <p className="pt-2 text-xs font-semibold uppercase tracking-wide text-[#6B6B6B]">Organizers</p>
           {error ? (
             <p role="alert" className="py-4 text-center text-sm text-rose-600">{error} <button type="button" onClick={() => setAttempt((n) => n + 1)} className="underline cursor-pointer">Try again</button></p>
           ) : organizers === null ? (

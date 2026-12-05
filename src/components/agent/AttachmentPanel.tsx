@@ -2,6 +2,7 @@
 
 // What to do with a file attached in the Event Assistant. The file goes straight to the platform, with the person's own sign-in: guest lists
 // and pictures are never sent to the assistant or to its AI model.
+import UploadProgressBar from "@/components/common/UploadProgressBar";
 import React, { useEffect, useRef, useState } from "react";
 import CustomDropdown from "@/components/common/CustomDropdown";
 import { eventService } from "@/services/eventService";
@@ -207,6 +208,7 @@ export default function AttachmentPanel({ file, kind, creating, defaultEventId, 
         </p>
       )}
       {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
+      {kind === "guests" && <UploadProgressBar />}
 
       {kind === "image" ? (
         <button type="button" onClick={() => void applyImage()} disabled={busy || !use || !target} className={primary}>{busy ? "Uploading…" : "Use this card"}</button>

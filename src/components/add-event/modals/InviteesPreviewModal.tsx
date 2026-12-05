@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { InviteeSheetRow, sheetIssues } from "@/utils/inviteeSheet";
+import { InviteeSheetRow, rowUsingEmail, sheetIssues } from "@/utils/inviteeSheet";
+import { useAlert } from "@/context/AlertContext";
 
 interface InviteesPreviewModalProps {
   title?: string;
@@ -28,6 +29,7 @@ export default function InviteesPreviewModal({ title = "Invitees List Preview", 
   // "Rows with a problem": only the rows the import would skip, so they can be found in a long list and put right one by one
   const [problemsOnly, setProblemsOnly] = useState(false);
   const editable = !!onSave;
+  const { showAlert } = useAlert();
 
   const term = search.trim().toLowerCase();
   const issues = sheetIssues(list);
@@ -44,6 +46,10 @@ export default function InviteesPreviewModal({ title = "Invitees List Preview", 
 
   const commitEdit = () => {
     if (!editing) return;
+    // a newly typed email that another row already has is refused; a repeat that came with the file does not block other corrections
+    const before = list.find((r) => r.id === editing.id);
+    const taken = editing.email.trim().toLowerCase() !== before?.email.trim().toLowerCase() ? rowUsingEmail(list, editing.id, editing.email) : undefined;
+    if (taken) return showAlert(`${editing.email.trim().toLowerCase()} is already used on row ${taken.id}${taken.name ? ` (${taken.name})` : ""}. Enter a different email.`, "warning", "Email already in this list");
     const next = list.map((r) => (r.id === editing.id ? { ...editing, name: editing.name.trim(), email: editing.email.trim().toLowerCase(), phone: editing.phone.trim(), guests: (editing.guests || "").trim(), company: editing.company.trim(), identity: (editing.identity || "").trim(), identity2: (editing.identity2 || "").trim() } : r));
     const nextIssues = sheetIssues(next);
     if (!next.some((r) => nextIssues.invalid.has(r.id) || nextIssues.repeated.has(r.id))) setProblemsOnly(false);

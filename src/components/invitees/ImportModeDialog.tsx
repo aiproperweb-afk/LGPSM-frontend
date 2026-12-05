@@ -3,7 +3,7 @@
 import React from "react";
 import ModalClose from "@/components/common/ModalClose";
 import type { ImportMode, ImportPreview } from "@/services/inviteeService";
-import { alreadyUploadedAndSent, previewLines } from "@/utils/inviteeLists";
+import { alreadyUploadedAndSent, answerLine } from "@/utils/inviteeLists";
 
 interface Props {
   fileName: string;
@@ -14,15 +14,20 @@ interface Props {
   previews: { replace: ImportPreview | null; append: ImportPreview | null } | null;
   previewError?: string | null;
   busy?: boolean;
+  /** The session the file is for; null when it is for the whole event */
+  sessionName?: string | null;
+  /** The event has more than one session */
+  severalSessions?: boolean;
   onCancel: () => void;
   onChoose: (mode: ImportMode) => void;
 }
 
 export const ALREADY_SENT_MESSAGE = "You have already uploaded this list of invitees and they have already received their invitations, so there is nothing new to import. To invite more people, upload a file with new invitees.";
-export const SENT_SETS_NOTICE = "Previously sent invitation sets will be preserved. Only unsent invitees will be replaced.";
+export const SENT_SETS_NOTICE = "Guests already invited are never removed.";
 
-// Asked when an event already has invitees: add the new file to the list, or replace the not-yet-invited part of it.
-export default function ImportModeDialog({ fileName, rowCount, sentSets, previews, previewError, busy, onCancel, onChoose }: Props) {
+// Asked when an event already has invitees: replace them with the file (Yes), or keep them and add the file (No). A session's file only ever
+// changes that session.
+export default function ImportModeDialog({ fileName, rowCount, sentSets, previews, previewError, busy, sessionName, severalSessions, onCancel, onChoose }: Props) {
   // The same list again, after its invitations went out: nothing to import, so no choice is offered
   if (alreadyUploadedAndSent(previews?.append)) {
     return (
@@ -41,27 +46,26 @@ export default function ImportModeDialog({ fileName, rowCount, sentSets, preview
       <div className="bg-white rounded-lg max-w-lg w-full p-6 shadow-2xl space-y-4 overflow-y-auto max-h-[calc(100dvh-2rem)] relative">
         <ModalClose onClick={onCancel} disabled={busy} />
         <div>
-          <h2 id="import-mode-title" className="pr-8 text-lg font-semibold text-[#15191C]">How should this list be imported?</h2>
+          <h2 id="import-mode-title" className="pr-8 text-lg font-semibold text-[#15191C] break-words">{sessionName ? `Replace the invitees of “${sessionName}”?` : "Replace the existing invitees?"}</h2>
           <p className="text-sm text-[#6B6B6B] mt-1 break-words">{fileName} · {rowCount} row{rowCount === 1 ? "" : "s"}</p>
         </div>
 
-        {sentSets !== null && sentSets > 0 && (
-          <p role="note" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{SENT_SETS_NOTICE}</p>
-        )}
+        <p className="text-sm text-[#15191C]">
+          <b>Yes</b> replaces them with this file. <b>No</b> keeps them and adds this file.
+          {sessionName ? " Other sessions are not changed." : severalSessions ? " This file is for all sessions." : ""}
+        </p>
+        {sentSets !== null && sentSets > 0 && <p role="note" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{SENT_SETS_NOTICE}</p>}
 
-        <div className="space-y-3">
-          <button type="button" disabled={busy} onClick={() => onChoose("APPEND")} className="w-full text-left rounded-lg border border-[#E0E0E0] hover:bg-[#EEF3FF] px-4 py-3 cursor-pointer disabled:opacity-60">
-            <span className="block text-sm font-semibold text-[#15191C]">Add to existing invitees</span>
-            <span className="block text-xs text-[#6B6B6B] mt-0.5">Everyone already on the list stays. Only people who are not already invited are added; duplicates are skipped.</span>
-            <Forecast preview={previews?.append ?? null} loading={!previews && !previewError} mode="APPEND" />
-          </button>
-          <button type="button" disabled={busy} onClick={() => onChoose("REPLACE")} className="w-full text-left rounded-lg border border-[#E0E0E0] hover:bg-[#EEF3FF] px-4 py-3 cursor-pointer disabled:opacity-60">
-            <span className="block text-sm font-semibold text-[#15191C]">Replace the not-yet-invited list</span>
-            <span className="block text-xs text-[#6B6B6B] mt-0.5">
-              Invitees who have never been invited and are not in this file are removed from the list. Guests with a failed or unresolved send are always kept. {sentSets ? "Lists you have already sent from are left as they are." : "Anyone already invited is never removed."}
-            </span>
-            <Forecast preview={previews?.replace ?? null} loading={!previews && !previewError} mode="REPLACE" />
-          </button>
+        <div className="grid grid-cols-2 gap-3">
+          {(["REPLACE", "APPEND"] as const).map((mode) => {
+            const preview = mode === "REPLACE" ? previews?.replace : previews?.append;
+            return (
+              <div key={mode} className="space-y-1.5">
+                <button type="button" disabled={busy} onClick={() => onChoose(mode)} className={`w-full rounded-md px-4 py-2.5 text-sm font-semibold cursor-pointer disabled:opacity-60 ${mode === "REPLACE" ? "bg-[#1F65FF] hover:bg-[#1A56DB] text-white" : "border border-[#D0D5DD] bg-white hover:bg-gray-50 text-[#15191C]"}`}>{mode === "REPLACE" ? "Yes" : "No"}</button>
+                <p className="text-xs text-[#6B6B6B] text-center" data-testid={`forecast-${mode}`}>{preview ? answerLine(preview, mode) : !previews && !previewError ? "Checking…" : ""}</p>
+              </div>
+            );
+          })}
         </div>
 
         {previewError && <p role="status" className="text-xs text-[#6B6B6B]">{previewError}</p>}
@@ -77,13 +81,3 @@ export default function ImportModeDialog({ fileName, rowCount, sentSets, preview
   );
 }
 
-// What this choice would do right now, as worked out by the server. It is a forecast: the import checks everything again.
-function Forecast({ preview, loading, mode }: { preview: ImportPreview | null; loading: boolean; mode: ImportMode }) {
-  if (loading) return <span className="block text-xs text-[#6B6B6B] mt-1.5">Checking what this would do…</span>;
-  if (!preview) return null;
-  return (
-    <span className="block mt-2 rounded bg-[#F6F6F6] px-2.5 py-1.5 text-xs text-[#15191C]" data-testid={`forecast-${mode}`}>
-      {previewLines(preview, mode).map((l) => <span key={l} className="block">• {l}</span>)}
-    </span>
-  );
-}

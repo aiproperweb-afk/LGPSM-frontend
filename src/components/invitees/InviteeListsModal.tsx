@@ -82,7 +82,7 @@ export default function InviteeListsModal({ eventId, onChanged, onClose, onAddIn
     try {
       const res = await inviteeService.removeList(eventId, dropList.id);
       setOutcome(res.success
-        ? { tone: "success", message: `“${listDisplayName(dropList.name)}” was deleted. It stays under Deleted lists as history.` }
+        ? { tone: "success", message: `“${listDisplayName(dropList.name)}” was deleted. ${res.data?.guestsRemoved ?? 0} removed, ${res.data?.guestsKept ?? 0} kept in other sessions or lists.` }
         : { tone: "error", message: res.message || "The list could not be deleted." });
       if (res.success) onChanged();
     } catch { setOutcome({ tone: "error", message: "The request could not reach the server. Nothing was changed." }); }
@@ -144,7 +144,7 @@ export default function InviteeListsModal({ eventId, onChanged, onClose, onAddIn
                         <tr className="align-top">
                           <td className="py-3 pr-3 max-w-[220px]">
                             <button type="button" onClick={() => toggleSet(s.id)} aria-expanded={open === s.id} className="text-left text-gray-900 font-medium hover:text-[#1A56DB] cursor-pointer break-words" title={s.name}>{listDisplayName(s.name)}</button>
-                            {s.source === "SESSION" && <span className="block text-xs text-[#6B6B6B]">The guests of this session, taken from the other lists (not an upload)</span>}
+                            {s.source === "SESSION" && <span className="block text-xs text-[#6B6B6B]">Guests of this session</span>}
                             {s.createdAt && <span className="block text-xs text-[#6B6B6B]">{s.source === "MANUAL" ? "Added" : "Uploaded"} {formatDateTime(s.createdAt, "")}{s.uploadedBy ? ` · by ${s.uploadedBy.name}` : ""}</span>}
                             <span className="sm:hidden mt-1 inline-block">{s.locked ? pill("bg-[#EDEDED] text-[#4B4F52]", "Locked") : pill("border border-[#1A9242] text-[#0F7A33] bg-white", "Open")}</span>
                           </td>
@@ -155,22 +155,23 @@ export default function InviteeListsModal({ eventId, onChanged, onClose, onAddIn
                             <span className="block">Failed <b className={s.failed ? "text-rose-600" : ""}>{s.failed}</b> · Unknown <b className={s.unknown ? "text-amber-700" : ""} title="Delivery was attempted but the outcome was never settled. The guest may have received it.">{s.unknown}</b></span>
                           </td>
                           <td className="py-3">
-                            {s.source === "SESSION" ? pill("bg-[#EDEDED] text-[#4B4F52]", "From other lists", "This session uses guests from the lists above, so it has no list of its own to change.") : s.locked ? pill("bg-[#EDEDED] text-[#4B4F52]", "Locked", "Invitations were sent, a guest answered, or a guest checked in. This list is kept as it is.", <Lock />) : pill("border border-[#1A9242] text-[#0F7A33] bg-white", "Open", "No invitation has been sent successfully from this list.")}
+                            {s.locked ? pill("bg-[#EDEDED] text-[#4B4F52]", "Locked", "Invitations were sent, a guest answered, or a guest checked in. It can be deleted after the event is over.", <Lock />) : pill("border border-[#1A9242] text-[#0F7A33] bg-white", "Open", "No invitation has been sent successfully from this list.")}
                           </td>
                           <td className="py-3 text-right">
                             {(() => {
-                              // an open upload can be renamed or deleted; a locked list, a session's derived list and the hand-added guests cannot
-                              const why = s.source === "SESSION" ? "This session's guests come from the other lists. Change those lists instead." : s.source === "MANUAL" ? "Guests added by hand are not an uploaded list. Edit or delete them from the guest list." : s.locked ? "Locked: invitations were sent from this list, a guest answered, or a guest checked in. It is kept as it is." : "";
+                              // every list can be renamed and deleted; the server says when a deletion has to wait for the event to be over
+                              const noRename = s.shared ? s.deleteBlockedReason || "Change the session this one shares its guests with." : "";
+                              const noDelete = s.deletable === false ? s.deleteBlockedReason || "This list cannot be deleted now." : "";
                               const off = "inline-flex size-8 items-center justify-center rounded-md text-gray-300 cursor-not-allowed";
                               return (
                                 <span className="inline-flex items-center gap-1">
-                                  {why ? (
-                                    <span role="img" aria-label={`Edit list not available: ${why}`} title={why} className={off}><PencilIcon /></span>
+                                  {noRename ? (
+                                    <span role="img" aria-label={`Edit list not available: ${noRename}`} title={noRename} className={off}><PencilIcon /></span>
                                   ) : (
                                     <button type="button" onClick={() => { setOutcome(null); setRenameValue(listDisplayName(s.name)); setRenameList(s); }} aria-label={`Rename ${listDisplayName(s.name)}`} title="Edit list name" className="inline-flex size-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-900 cursor-pointer"><PencilIcon /></button>
                                   )}
-                                  {why ? (
-                                    <span role="img" aria-label={`Delete list not available: ${why}`} title={why} className={off}><BinIcon /></span>
+                                  {noDelete ? (
+                                    <span role="img" aria-label={`Delete list not available: ${noDelete}`} title={noDelete} className={off}><BinIcon /></span>
                                   ) : (
                                     <button type="button" onClick={() => { setOutcome(null); setDropList(s); }} aria-label={`Delete ${listDisplayName(s.name)}`} title="Delete list" className="inline-flex size-8 items-center justify-center rounded-md text-gray-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"><BinIcon /></button>
                                   )}
@@ -183,7 +184,7 @@ export default function InviteeListsModal({ eventId, onChanged, onClose, onAddIn
                           <tr>
                             <td colSpan={5} className="pb-4">
                               <div className="rounded-md bg-[#F8F8F8] border border-[#E5E5E5] p-4 text-sm">
-                                <p className="text-[#4B4F52]">{s.source === "SESSION" ? "These are the guests who can attend this session, taken from the lists above. To change them, change the lists they came from." : stateExplanation(s)}</p>
+                                <p className="text-[#4B4F52]">{s.source === "SESSION" ? "These are the guests who can attend this session." : stateExplanation(s)}</p>
                                 <GuestTable state={members[s.id]} />
                               </div>
                             </td>
@@ -234,7 +235,7 @@ export default function InviteeListsModal({ eventId, onChanged, onClose, onAddIn
           <div className="bg-white rounded-lg max-w-md w-full p-6 shadow-2xl space-y-4 overflow-y-auto max-h-[calc(100dvh-2rem)] relative">
             <ModalClose onClick={() => setDropList(null)} disabled={dropping} />
             <h3 id="drop-title" className="pr-8 text-base font-semibold text-gray-900">Delete “{listDisplayName(dropList.name)}”?</h3>
-            <p className="text-sm text-[#4B4F52]">Do you want to delete this set of list? {dropList.total > 0 ? `Its ${dropList.total} ${dropList.total === 1 ? "guest has" : "guests have"} not been contacted and will be deleted with it. ` : "It has no guests left. "}The list is removed from Uploaded lists, and its history (when it was uploaded and by whom) stays under Deleted lists.</p>
+            <p className="text-sm text-[#4B4F52]">{dropList.sessionId ? "Its guests are taken out of this list's session only. " : "Its guests are taken out of this list only. "}Anyone who is also in another session or list stays there. Anyone with nothing else is removed from the event{dropList.locked ? " (their history is kept under Set-aside guests)" : ""}.</p>
             <div className="flex justify-end gap-3">
               <button type="button" onClick={() => setDropList(null)} disabled={dropping} className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-md text-sm font-medium cursor-pointer disabled:opacity-60">No, keep it</button>
               <button type="button" onClick={doDropList} disabled={dropping} className="px-4 py-2 bg-[#D92D20] hover:bg-[#B42318] text-white rounded-md text-sm font-medium cursor-pointer disabled:opacity-60">{dropping ? "Deleting…" : "Yes, delete"}</button>

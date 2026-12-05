@@ -130,6 +130,12 @@ export interface SheetIssues {
   importable: number;
 }
 
+/** The other row that already has this email (capitals and outer spaces aside), if any: an email may be used once in a file */
+export function rowUsingEmail<T extends { id: string; email: string }>(rows: T[], id: string, email: string): T | undefined {
+  const wanted = email.trim().toLowerCase();
+  return wanted ? rows.find((r) => r.id !== id && r.email.trim().toLowerCase() === wanted) : undefined;
+}
+
 export function sheetIssues(rows: Pick<InviteeSheetRow, "id" | "name" | "email" | "phone" | "guests">[]): SheetIssues {
   const invalid = new Map<string, string>();
   const repeated = new Map<string, string>();

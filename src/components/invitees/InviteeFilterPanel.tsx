@@ -111,7 +111,7 @@ function PanelBody({ onClose, eventTitle, sessions, value, showInvitation, showC
           {showFood && food.map((q) => (
             <Group<string>
               key={q.title}
-              title={food.length === 1 ? "Food Preference" : q.title}
+              title={q.title}
               value={draft.food?.title === q.title ? draft.food.value : ""}
               onPick={(v) => setDraft((d) => ({ ...d, food: v ? { title: q.title, value: v } : null }))}
               options={[{ value: "", label: "All choices" }, ...q.options.map((o) => ({ value: o, label: o }))]}

@@ -1,7 +1,7 @@
 // Run with: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canManageInviteeLists, howAdded, stateExplanation, previewLines, previewDiscrepancy, alreadyUploadedAndSent, listDisplayName } from "./inviteeLists.ts";
+import { canManageInviteeLists, howAdded, stateExplanation, answerLine, previewDiscrepancy, alreadyUploadedAndSent, listDisplayName } from "./inviteeLists.ts";
 
 test("only organizers and admins manage invitee lists; System Users and anyone else do not", () => {
   assert.equal(canManageInviteeLists("ORGANIZER"), true);
@@ -16,10 +16,10 @@ test("how a list was added", () => {
   assert.match(howAdded({ source: "MANUAL", mode: "APPEND" }), /by hand/);
 });
 
-test("a locked list says what locked it and that unsent guests are kept too", () => {
+test("a locked list says what locked it and when it can be deleted", () => {
   const t = stateExplanation({ locked: true, lockReasons: { sentGuests: 2, answeredRsvp: 1, checkedIn: 0 }, failed: 0, unknown: 0, replaceableGuests: 0 });
   assert.match(t, /^Locked: 2 invitations sent, 1 RSVP answered\./);
-  assert.match(t, /including guests who have not been sent anything yet/);
+  assert.match(t, /deleted after the event is over/);
 });
 
 test("an open list with failed or unresolved sends keeps them and says so", () => {
@@ -31,29 +31,6 @@ test("an open list with failed or unresolved sends keeps them and says so", () =
 });
 
 const PREVIEW = { totalRows: 6, validNew: 2, duplicateRows: 1, matchedExistingGuests: 1, existingActive: 8, lockedGuestsKept: 2, failedKept: 1, unknownKept: 1, wouldSetAside: 4, rejectedRows: 3, errors: [] };
-
-test("Replace preview says what is added, removed and kept", () => {
-  const l = previewLines(PREVIEW, "REPLACE");
-  assert.deepEqual(l, [
-    "2 guests will be added",
-    "1 already on the list, 1 repeated in the file (not added again)",
-    "2 rows have a problem and will be skipped",
-    "4 guests who were never invited will be removed",
-    "2 guests in already-sent lists stay exactly as they are",
-    "1 guest with a failed send stays and can be retried",
-    "1 guest with an unresolved delivery stays (they may have received it)",
-  ]);
-});
-
-test("Append preview never mentions removing anyone", () => {
-  const l = previewLines({ ...PREVIEW, wouldSetAside: 0 }, "APPEND");
-  assert.ok(!l.some((x) => /removed/.test(x)));
-  assert.equal(l[l.length - 1], "All 8 current guests stay");
-});
-
-test("Replace preview with nobody to remove says so", () => {
-  assert.ok(previewLines({ ...PREVIEW, wouldSetAside: 0 }, "REPLACE").includes("No one will be removed"));
-});
 
 test("a result that matches the preview raises no warning; one that differs is explained", () => {
   assert.equal(previewDiscrepancy(PREVIEW, { imported: 2, archived: 4 }), null);
@@ -78,10 +55,8 @@ test("a list is shown by its file name without the spreadsheet extension", () =>
   assert.equal(listDisplayName("Earlier invitees"), "Earlier invitees");
 });
 
-test("the Replace preview tells already-invited guests apart from not-yet-invited guests of a sent list, in the same words as the header", () => {
-  const l = previewLines({ ...PREVIEW, wouldSetAside: 1, lockedGuestsKept: 3, lockedInvitedKept: 1, lockedNotInvitedKept: 2 }, "REPLACE");
-  assert.ok(l.includes("1 guest who was never invited will be removed"));
-  assert.ok(l.includes("1 guest already invited stays exactly as it is"));
-  assert.ok(l.includes("2 guests not yet invited in an already-sent list also stay (a sent list is kept whole)"));
-  assert.ok(!l.some((x) => x.includes("in already-sent lists stay")));
+test("each answer says in one line what it would do", () => {
+  assert.equal(answerLine({ ...PREVIEW, rejectedRows: 1, removedFromSession: 2 }, "REPLACE"), "2 new · 1 already on the event · 6 removed · 1 row skipped");
+  assert.equal(answerLine({ ...PREVIEW, rejectedRows: 0, wouldSetAside: 0 }, "REPLACE"), "2 new · 1 already on the event · no one removed");
+  assert.equal(answerLine({ ...PREVIEW, rejectedRows: 0 }, "APPEND"), "2 new · 1 already on the event · no one removed");
 });

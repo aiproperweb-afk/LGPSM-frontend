@@ -1,5 +1,7 @@
 "use client";
 
+import UploadProgressBar from "@/components/common/UploadProgressBar";
+import { excelLoading, whileLoadingExcel } from "@/utils/excelLoading";
 import ModalClose from "@/components/common/ModalClose";
 import { eventCanIssuePasses, isEventOver } from "@/utils/eventUtils";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
@@ -26,7 +28,7 @@ import DownloadCardsModal from "@/components/invitees/DownloadCardsModal";
 import UploadTooLargeModal from "@/components/invitees/UploadTooLargeModal";
 import RepeatedGuestsModal from "@/components/invitees/RepeatedGuestsModal";
 import { findRepeatedGuests, type RepeatedGuest } from "@/utils/repeatedGuests";
-import { isTooLarge, secondsLeft, splitNote, UPLOAD_COOLDOWN_MS } from "@/utils/uploadLimits";
+import { isTooLarge, splitNote } from "@/utils/uploadLimits";
 import { formatMoney } from "@/utils/money";
 import { formatDeadline } from "@/utils/deadline";
 import { billingService, type BillQuote } from "@/services/billingService";
@@ -324,7 +326,6 @@ export default function InviteesManagementPage() {
   const [tooLarge, setTooLarge] = useState<number | null>(null);
   // the same email or mobile twice in the file: asked about before anything is uploaded
   const [repeats, setRepeats] = useState<RepeatedGuest[] | null>(null);
-  const uploadCooldownUntil = useRef(0);
   const term = search.trim().toLowerCase();
   const foodQuestions = dietaryQuestionOptions(event?.dietaryPreference);
   const foodTitles = dietaryQuestionTitles(event?.dietaryPreference);
@@ -404,14 +405,14 @@ export default function InviteesManagementPage() {
     return sentIds;
   };
 
-  // WhatsApp invitations and printed cards are charged per guest (email is free): the bill is shown first when there is something to pay
+  // Invitations and printed cards that have a price are charged per guest: the bill is shown first when there is something to pay
   // (Figma 2001:2467). An organizer pays it; an administrator sees the organizer's bill and asks them to pay.
   const guestOf = (h: InvitationData) => (typeof h.inviteeId === "object" && h.inviteeId ? h.inviteeId._id : String(h.inviteeId));
   const billIdsFor = (kind: ActionMode | "resend", targets?: InvitationData[], cards?: string[]) =>
     kind === "download" ? cards ?? downloadIds : kind === "resend" ? (targets || []).map(guestOf) : sendTargets.map((t) => t._id);
   const showBillOrSend = async (kind: ActionMode | "resend" = "send", given: { targets?: InvitationData[]; cards?: string[] } = {}): Promise<boolean> => {
     // a download is billed for the guests asked for; a send (and a send that is followed by cards) for the guests being invited
-    if (kind === "download" ? isAdmin : channel === "EMAIL") return false; // an administrator's downloads are not charged; email never is
+    if (kind === "download" ? isAdmin : channel === "EMAIL") return false; // an administrator's downloads are not charged, and no bill is made for e-mail yet
     const ids = billIdsFor(kind, given.targets, given.cards);
     if (ids.length === 0) return false;
     const res = await billingService.quote(eventId, ids, kind === "download" ? { purpose: "CARDS" } : { channel });
@@ -547,8 +548,8 @@ export default function InviteesManagementPage() {
     setBillNote(
       q.whatsappUnavailable ? "WhatsApp is not set up on the server yet, so nothing is charged and no WhatsApp message will go out."
         : q.rate === null ? "No price is set for this event, so there is nothing to pay."
-        : q.payable && isAdmin ? `WhatsApp invitations are charged to ${q.organizerName || "the organizer"}: ${formatMoney(q.total)} (including ${q.gstPercent}% GST) for ${count}.`
-        : q.payable ? `${mode === "download" ? "" : "This is for the WhatsApp invitations. "}Next you will pay ${formatMoney(q.total)} (including ${q.gstPercent}% GST) for ${count}.`
+        : q.payable && isAdmin ? `This is charged to ${q.organizerName || "the organizer"}: ${formatMoney(q.total)} (including ${q.gstPercent}% GST) for ${count}.`
+        : q.payable ? `Next you will pay ${formatMoney(q.total)} (including ${q.gstPercent}% GST) for ${count}.`
         : "There is nothing to pay for these guests."
     );
   };
@@ -630,16 +631,18 @@ export default function InviteesManagementPage() {
     showAlert("Delivery history cleared.", "success");
   };
 
+  // true (with a note) while a file is still loading
+  const stillLoading = () => {
+    const busyWith = excelLoading();
+    if (busyWith) setFeedback({ type: "info", message: `${busyWith.name} is still loading. You can add another file when it is done.` });
+    return !!busyWith;
+  };
+
   const handleFile = async (file: File | undefined) => {
-    if (!file) return;
-    const wait = secondsLeft(uploadCooldownUntil.current);
-    if (wait > 0) {
-      setFeedback({ type: "error", message: `Please wait ${wait} second${wait === 1 ? "" : "s"} before uploading another list.` });
-      return;
-    }
+    if (!file || stillLoading()) return;
     try {
       const expected = expectedColumnsFor(fieldConfig);
-      const parsed = await parseInviteeSheet(file, ownLists.map((session) => session.name), expected, hasNoCardSettings(event));
+      const parsed = await whileLoadingExcel(file.name, () => parseInviteeSheet(file, ownLists.map((session) => session.name), expected, hasNoCardSettings(event)));
       if (parsed.missingColumns.length > 0) {
         setFeedback({ type: "error", message: missingColumnsMessage(parsed.missingColumns) });
         return;
@@ -719,7 +722,6 @@ export default function InviteesManagementPage() {
       setFeedback({ type: "error", message: res.message || "The invitee list could not be imported." });
       return;
     }
-    uploadCooldownUntil.current = Date.now() + UPLOAD_COOLDOWN_MS;
     const d = res.data;
     const drift = previewDiscrepancy(forecast, { imported: d.imported, archived: d.archived });
     const parts = [`${d.imported} added`];
@@ -1001,6 +1003,7 @@ export default function InviteesManagementPage() {
             {/* The list's tools (Figma 195:1154): Select All and Delete on the left; Action menu, the main button for this event's invitation
                 type and the guest count on the right */}
             <input ref={fileInput} type="file" accept=".xlsx,.xls" aria-label="Upload invitee Excel file" className="sr-only" onChange={(e) => { handleFile(e.target.files?.[0]); e.target.value = ""; }} />
+            <UploadProgressBar />
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[#4B4F52]">
               <div className="flex flex-wrap items-center gap-4">
                 {invitees.length > 0 && (
@@ -1113,7 +1116,7 @@ export default function InviteesManagementPage() {
                       )}
                       {foodTitle && (
                         <th className="h-[46px] px-2.5 py-1 font-medium whitespace-nowrap align-middle">
-                          <ColumnPicker label="Food Preference" ariaLabel="Food question shown in the Food Preference column" value={foodTitle} options={dietaryTitles.map((t) => ({ value: t, label: t }))} onChange={setFoodView} />
+                          <ColumnPicker ariaLabel="Food question shown in this column" value={foodTitle} options={dietaryTitles.map((t) => ({ value: t, label: t }))} onChange={setFoodView} />
                         </th>
                       )}
                       <th className="h-[46px] px-2.5 font-medium text-right sticky right-0 bg-white shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)]">Action</th>
@@ -1219,6 +1222,8 @@ export default function InviteesManagementPage() {
           previews={importChoice.previews}
           previewError={importChoice.previewError}
           busy={busy === "import"}
+          sessionName={targetListId ? sessions.find((s) => s._id === targetListId)?.name ?? null : null}
+          severalSessions={sessions.length > 1}
           onCancel={() => setImportChoice(null)}
           onChoose={(mode) => runImport(importChoice.rows, importChoice.fileName, mode, mode === "REPLACE" ? importChoice.previews?.replace : importChoice.previews?.append)}
         />
@@ -1333,7 +1338,7 @@ export default function InviteesManagementPage() {
         sessionOptions={sessionPickOptions}
         sessionId={targetSessionId}
         onSessionChange={setTargetSessionId}
-        onChooseExcel={() => { setShowChooser(false); if (sampleReminderAcknowledged(eventId, sampleColumns)) fileInput.current?.click(); else setSampleReminder(true); }}
+        onChooseExcel={() => { setShowChooser(false); if (stillLoading()) return; if (sampleReminderAcknowledged(eventId, sampleColumns)) fileInput.current?.click(); else setSampleReminder(true); }}
         onChooseManual={() => { setShowChooser(false); setShowManualAdd(true); }}
       />
       <AddInviteeManualModal
