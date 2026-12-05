@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { eventService } from "@/services/eventService";
 import { copyText } from "@/utils/copyText";
 
@@ -14,8 +15,28 @@ interface EventCleanupModalProps {
   mode?: "cleanup" | "delete";
 }
 
-export default function EventCleanupModal({
-  isOpen,
+// what goes with the event, and what stays, for each of the two ways of deleting
+const GOES = {
+  delete: ["Invitees", "Invitations and RSVP answers", "Sessions", "Check-in records", "Staff assignments", "Uploaded image"],
+  cleanup: ["Invitees", "Invitations and RSVP answers", "Sessions", "Check-in records", "Staff assignments"],
+};
+const STAYS = {
+  delete: "The activity log of who did what is kept. The event disappears from every list and report.",
+  cleanup: "The event record, its activity log and all user accounts are kept.",
+};
+
+const Icon = ({ d, className }: { d: string; className: string }) => (
+  <svg aria-hidden className={className} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={d} /></svg>
+);
+const TRASH = "M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 5v6m4-6v6";
+
+// mounted only while open, so a title typed before never carries over to the next time
+export default function EventCleanupModal(props: EventCleanupModalProps) {
+  // on the page itself, so that no surrounding layout can move or shrink the overlay
+  return props.isOpen ? createPortal(<CleanupDialog {...props} />, document.body) : null;
+}
+
+function CleanupDialog({
   onClose,
   eventId,
   eventTitle,
@@ -28,7 +49,12 @@ export default function EventCleanupModal({
   const [copied, setCopied] = useState(false);
   const canDelete = !!eventTitle && typed.trim() === eventTitle.trim();
 
-  if (!isOpen) return null;
+  // Escape keeps the data, except while it is being deleted
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !clearing) onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [clearing, onClose]);
 
   const copyTitle = async () => {
     if (!eventTitle) return;
@@ -60,105 +86,86 @@ export default function EventCleanupModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-overlay">
-      <div className="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-md overflow-y-auto animate-modal max-h-[calc(100dvh-2rem)]">
-        {/* Top Decorative Banner */}
-        <div className="bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 text-white px-6 py-5 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div>
-              <span className="text-[10px] font-bold tracking-widest uppercase text-amber-400 block">
-                Permanent deletion
-              </span>
-              <h3 className="text-sm font-bold text-white truncate max-w-[280px]">
-                {eventTitle || "Event Operations"}
-              </h3>
-            </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B1020]/60 backdrop-blur-sm animate-overlay">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="cleanup-title" aria-describedby="cleanup-what" className="flex w-full max-w-[480px] max-h-[calc(100dvh-2rem)] flex-col overflow-hidden rounded-2xl bg-white text-left shadow-[0_24px_70px_rgba(11,16,32,0.35)] animate-modal">
+        <div className="flex items-start gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#FEE4E2] text-[#D92D20] ring-8 ring-[#FEF3F2]">
+            <Icon d={TRASH} className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 id="cleanup-title" className="text-lg font-semibold leading-6 text-[#101828]">{mode === "delete" ? "Delete this event permanently?" : "Delete this event's data permanently?"}</h3>
+            <p className="mt-1 break-words text-sm font-medium text-[#475467]">{eventTitle || "Event"}</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={clearing}
-            className="text-gray-500 hover:text-white p-1 rounded-md transition-colors"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
+          <button type="button" onClick={onClose} disabled={clearing} aria-label="Close" className="-mr-1 -mt-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#98A2B3] transition-colors hover:bg-[#F2F4F7] hover:text-[#344054] disabled:opacity-40">
+            <Icon d="M18 6 6 18M6 6l12 12" className="size-5" />
           </button>
         </div>
 
-        {/* Content Body */}
-        <div className="p-6 space-y-4 text-xs text-gray-700">
-          <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-lg space-y-1">
-            <h4 className="font-bold text-amber-900 text-sm flex items-center gap-2">
-              <svg className="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              This cannot be undone.
-            </h4>
-            <p className="text-amber-800 leading-relaxed">
-              {mode === "delete" ? "The event and all of its data are removed for good." : "This is different from closing an event. Closing keeps everything; this removes it for good."}
+        <div className="min-h-0 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+          <div id="cleanup-what" className="rounded-xl border border-[#FECDCA] bg-[#FFFBFA] p-4">
+            <p className="text-sm font-semibold text-[#B42318]">This cannot be undone.</p>
+            {mode === "cleanup" && <p className="mt-1 text-[13px] leading-5 text-[#7A271A]">This is different from closing an event. Closing keeps everything; this removes it for good.</p>}
+            <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-[#667085]">What will be deleted</p>
+            <ul className="mt-2 grid gap-x-4 gap-y-1.5 text-[13px] text-[#344054] sm:grid-cols-2">
+              {GOES[mode].map((item) => (
+                <li key={item} className="flex items-center gap-2">
+                  <Icon d="M18 6 6 18M6 6l12 12" className="size-3.5 shrink-0 text-[#D92D20]" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 flex gap-2 border-t border-[#FEE4E2] pt-3 text-[13px] leading-5 text-[#475467]">
+              <Icon d="M20 6 9 17l-5-5" className="mt-0.5 size-3.5 shrink-0 text-[#079455]" />
+              {STAYS[mode]}
             </p>
           </div>
 
-          <p className="text-gray-500 leading-normal">
-            {mode === "delete" ? "Permanently deletes this event and everything in it: its invitees, invitations (including RSVP answers), sessions, check-in records, staff assignments and uploaded image. It disappears from every list and report. The activity log of who did what is kept." : <>Permanently deletes this event&apos;s invitees, invitations (including RSVP answers), sessions, check-in records and staff assignments. The event record, its activity log and all user accounts are kept.
-          </>}</p>
-
           {/* not a wrapping label: a button inside one would take the label's click away from the box */}
-          <div className="text-[11px] text-gray-700 space-y-1">
-            <div className="flex flex-wrap items-center gap-x-1.5">
-              <span><label htmlFor="confirm-event-title">Type the event title to confirm:</label> <strong className="text-gray-900 break-words">{eventTitle}</strong></span>
+          <div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-[#344054]">
+              <label htmlFor="confirm-event-title">Type the event title to confirm:</label>
               {eventTitle ? (
-                <button type="button" onClick={copyTitle} aria-label={copied ? "Event title copied" : "Copy the event title"} title={copied ? "Copied" : "Copy to clipboard"} className="inline-flex size-6 items-center justify-center rounded text-gray-500 hover:bg-gray-100 hover:text-gray-900 cursor-pointer">
-                  {copied ? (
-                    <svg className="size-3.5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
-                  ) : (
-                    <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><rect x="9" y="9" width="11" height="11" rx="2" strokeWidth={2} /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 9V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7a2 2 0 002 2h3" /></svg>
-                  )}
+                <button type="button" onClick={copyTitle} aria-label={copied ? "Event title copied" : "Copy the event title"} title={copied ? "Copied" : "Copy to clipboard"} className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border border-[#E4E7EC] bg-[#F9FAFB] px-2 py-1 font-semibold text-[#101828] transition-colors hover:border-[#D0D5DD] hover:bg-[#F2F4F7]">
+                  <span className="min-w-0 break-all text-left">{eventTitle}</span>
+                  {copied
+                    ? <Icon d="M20 6 9 17l-5-5" className="size-3.5 shrink-0 text-[#079455]" />
+                    : <Icon d="M11 9h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" className="size-3.5 shrink-0 text-[#667085]" />}
                 </button>
               ) : null}
               <span role="status" className="sr-only">{copied ? "Event title copied" : ""}</span>
             </div>
-            <input
-              id="confirm-event-title"
-              type="text"
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              disabled={clearing}
-              autoComplete="off"
-              className="w-full px-3 py-2 border border-gray-300 rounded-md text-xs focus:outline-none focus:border-red-500"
-            />
+            <div className="relative mt-2">
+              <input
+                id="confirm-event-title"
+                type="text"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && canDelete && !clearing) void handleClearData(); }}
+                disabled={clearing}
+                autoComplete="off"
+                placeholder="Event title"
+                className={`w-full rounded-lg border px-3.5 py-2.5 pr-10 text-sm text-[#101828] outline-none transition-shadow placeholder:text-[#98A2B3] ${canDelete ? "border-[#D92D20] ring-4 ring-[#FEE4E2]" : "border-[#D0D5DD] focus:border-[#98A2B3] focus:ring-4 focus:ring-[#F2F4F7]"}`}
+              />
+              {canDelete && <Icon d="M20 6 9 17l-5-5" className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-[#D92D20]" />}
+            </div>
           </div>
 
           {errorMessage && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-md text-red-700 text-xs font-semibold flex items-center gap-2">
-              <svg className="w-4 h-4 text-red-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+            <div role="alert" className="flex items-center gap-2 rounded-lg border border-[#FECDCA] bg-[#FEF3F2] p-3 text-[13px] font-medium text-[#B42318]">
+              <Icon d="M12 8v4m0 4h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z" className="size-4 shrink-0" />
               <span>{errorMessage}</span>
             </div>
           )}
         </div>
 
-        {/* Footer Actions */}
-        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={clearing}
-            className="px-4 py-2 text-xs font-semibold text-gray-700 hover:text-gray-900 transition-colors disabled:opacity-50 cursor-pointer"
-          >
+        <div className="flex flex-col-reverse gap-2.5 border-t border-[#EAECF0] px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+          <button type="button" autoFocus onClick={onClose} disabled={clearing} className="cursor-pointer rounded-lg border border-[#D0D5DD] bg-white px-5 py-2.5 text-sm font-semibold text-[#344054] transition-colors hover:bg-[#F9FAFB] disabled:opacity-50">
             Keep data
           </button>
-          <button
-            type="button"
-            onClick={handleClearData}
-            disabled={clearing || !canDelete}
-            className="px-5 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold rounded-md transition-colors disabled:opacity-50 flex items-center gap-2 cursor-pointer"
-          >
-            {clearing && (
-              <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            )}
+          <button type="button" onClick={handleClearData} disabled={clearing || !canDelete} className="flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#D92D20] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#B42318] disabled:cursor-not-allowed disabled:bg-[#F2F4F7] disabled:text-[#98A2B3]">
+            {clearing
+              ? <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              : <Icon d={TRASH} className="size-4" />}
             <span>{clearing ? "Deleting…" : "Delete permanently"}</span>
           </button>
         </div>

@@ -21,8 +21,6 @@ export default function LumiWelcome({ composer, onPick, error, working = false }
       <div className="h-full overflow-y-auto overflow-x-hidden">
       <div className="lumi-stage mx-auto flex min-h-full w-full max-w-4xl flex-col items-center justify-center text-center">
         <div className="lumi-hero relative flex shrink-0 items-center justify-center">
-          <span aria-hidden className="lumi-hero-light lumi-halo" />
-          <span aria-hidden className="lumi-hero-light lumi-bloom" />
           <LumiMark size={124} working={working} className="lumi-mark-hero relative" />
         </div>
         <h2 className="lumi-display lumi-title font-bold text-[#000B2C]">Lumi</h2>

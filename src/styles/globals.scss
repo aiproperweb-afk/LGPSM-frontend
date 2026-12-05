@@ -529,7 +529,6 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
 }
 
 // ── Lumi's flower mark ─────────────────────────────────────────────────────
-@keyframes lumiTurn { to { transform: rotate(360deg); } }
 // ── Lumi's words ───────────────────────────────────────────────────────────
 .lumi-type { font-family: var(--font-dm-sans), var(--font-inter), system-ui, sans-serif; }
 .lumi-display { font-family: var(--font-space-grotesk), var(--font-dm-sans), system-ui, sans-serif; letter-spacing: -0.01em; }
@@ -597,30 +596,11 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
   .lumi-starter { padding: 8px 10px; }
 }
 
-// ── the light behind Lumi: kept close to the flower, a thin ring of colour turning slowly and a soft white bloom under the petals
-@keyframes lumiGlow { 0%, 100% { transform: scale(0.95); opacity: 0.7; } 50% { transform: scale(1.04); opacity: 0.95; } }
-.lumi-hero > svg { filter: drop-shadow(0 6px 10px rgba(67, 56, 202, 0.18)); }
-.lumi-hero-light { position: absolute; border-radius: 50%; pointer-events: none; }
-.lumi-halo {
-  inset: 0;
-  background: conic-gradient(from 0deg, #f472b6, #fb923c, #facc15, #2dd4bf, #3b82f6, #8b5cf6, #f472b6);
-  -webkit-mask-image: radial-gradient(closest-side, transparent 35%, #000 66%, transparent);
-  mask-image: radial-gradient(closest-side, transparent 35%, #000 66%, transparent);
-  filter: blur(9px);
-  opacity: 0.26;
-  animation: lumiTurn 14s linear infinite;
-}
-.lumi-bloom {
-  inset: 10%;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(196, 181, 253, 0.3) 62%, transparent);
-  animation: lumiGlow 4.5s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .lumi-halo, .lumi-bloom { animation: none; }
-}
-
 // A hidden label (sr-only is absolutely placed) inside a scrolling box that is not positioned escapes its clipping and stretches the
 // page around it, so a long list gave the whole screen a second scrollbar. Such a box holds its own labels.
 @layer base {
   :where(.overflow-y-auto, .overflow-auto, .overflow-x-auto):where(:has(.sr-only)) { position: relative; }
 }
+
+// A popup's overlay covers the whole screen wherever it sits in the page: spacing meant for its neighbours (space-y-*) must not shrink it
+.fixed.inset-0 { margin: 0; }

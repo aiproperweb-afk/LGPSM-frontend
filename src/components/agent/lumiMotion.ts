@@ -71,9 +71,3 @@ export function petalPaths(length: number, width: number, bend: number): { body:
     shine: `M${x(-width * 0.46)} ${y(0.4)} Q${x(-width * 0.44)} ${y(0.66)} ${x(bend * 0.55 - width * 0.08)} ${y(0.81)}`,
   };
 }
-
-/** A four-pointed anime twinkle centred on (cx, cy) with arms of length r */
-export function twinkle(cx: number, cy: number, r: number): string {
-  const s = n(r * 0.16);
-  return `M${cx} ${n(cy - r)} Q${n(cx + s)} ${n(cy - s)} ${n(cx + r)} ${cy} Q${n(cx + s)} ${n(cy + s)} ${cx} ${n(cy + r)} Q${n(cx - s)} ${n(cy + s)} ${n(cx - r)} ${cy} Q${n(cx - s)} ${n(cy - s)} ${cx} ${n(cy - r)} Z`;
-}
