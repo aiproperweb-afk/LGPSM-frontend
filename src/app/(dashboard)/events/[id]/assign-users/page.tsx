@@ -255,6 +255,26 @@ export default function EventAssignUsersPage() {
     setIsAssignModalOpen(true);
   };
 
+  // Arriving from "Add User > Assign User" (?assign=): open the sessions window for that person once the list holds them
+  const [assignRequest, setAssignRequest] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("assign")));
+  useEffect(() => {
+    if (!assignRequest || isLoading || historical || !users.some((u) => u.id === assignRequest)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-time hand-over, once the list holds the person
+    setUserFilter(ALL_SYSTEM_USERS);
+    openAssignFor(assignRequest);
+    setAssignRequest(null);
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+  });
+
+  // "Assign User" at the top: for the ticked users; with nobody ticked, every system user is listed to tick
+  const [assignHint, setAssignHint] = useState(false);
+  const assignFromTop = () => {
+    if (selectedUserIds.length > 0) { openAssignModal(); return; }
+    setUserFilter(ALL_SYSTEM_USERS);
+    setPage(1);
+    setAssignHint(true);
+  };
+
   // Handle unassigning via DELETE /api/v1/assignments/:assignmentId
   const handleUnassignAssignment = async (assignmentId: string) => {
     if (!(await confirm({ title: "Remove assignment?", message: "This system user will no longer be assigned to this event.", confirmText: "Remove", tone: "danger" }))) return;
@@ -437,6 +457,11 @@ export default function EventAssignUsersPage() {
               <Icon name="events/filter" width={20} height={20} />
               {activeFilterCount > 0 && <span className="absolute top-1.5 right-1 size-4 rounded-full bg-[#1F65FF] text-white text-[10px] flex items-center justify-center">{activeFilterCount}</span>}
             </button>
+            {!historical && (
+              <button type="button" onClick={assignFromTop} className="inline-flex items-center px-6 py-[9px] border-2 border-[#1F65FF] text-[#1F65FF] hover:bg-[#EAF1FF] text-base font-semibold rounded-lg whitespace-nowrap cursor-pointer">
+                Assign User
+              </button>
+            )}
             <Link href={`/user-management/add?new=1&event=${eventId}`} className="inline-flex items-center gap-2 px-6 py-[11px] bg-[#1F65FF] hover:bg-[#1A56DB] text-white text-base font-semibold rounded-lg">
               <Icon name="events/add-white" width={24} height={24} />
               Add User
@@ -481,6 +506,12 @@ export default function EventAssignUsersPage() {
           document.body
         )}
 
+        {assignHint && selectedUserIds.length === 0 && !isLoading && (
+          <p role="status" className="text-sm text-[#1D3A8A] bg-[#EEF4FF] border border-[#C7D7FE] rounded-md px-3 py-2">
+            {users.length === 0 ? "You have not added any system users yet. Use Add User first." : "All your system users are listed. Tick the ones you want, then press Assign User."}
+          </p>
+        )}
+
         {/* Select All Row */}
         <div className={`${showEmptyAssigned ? "hidden" : "flex"} items-center gap-2.5 text-sm text-[#4B4F52] font-medium pt-2 pb-2`}>
           <input
@@ -517,11 +548,11 @@ export default function EventAssignUsersPage() {
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-500 text-sm">
                     {users.length === 0 ? (
-                      // nobody has been added yet: said in the middle of the page; "Add User" carries on into adding one, who is then put on this event
+                      // nobody has been added yet: said in the middle of the page; "Add User" carries on into adding one, who can then be assigned to this event
                       <div className="flex flex-col items-center gap-4 py-16 max-w-[360px] mx-auto whitespace-normal">
                         <Icon name="events/users-empty" width={80} height={67} />
                         <p className="text-lg font-medium text-black/60">You have not added any system users yet.</p>
-                        <p className="text-sm text-gray-500">Add one now and they are assigned to this event straight away.</p>
+                        <p className="text-sm text-gray-500">Add one now, then assign them to this event.</p>
                         <Link href={`/user-management/add?new=1&event=${eventId}`} className="inline-flex items-center gap-2 px-6 py-[11px] bg-[#1F65FF] hover:bg-[#1A56DB] text-white text-base font-semibold rounded-lg">
                           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" /></svg>
                           Add User

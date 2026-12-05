@@ -35,6 +35,7 @@ import { applyRememberChoice, forgetRememberedEmail, readRememberedEmail } from 
 import { createPortal } from "react-dom";
 import BrandLoader from "@/components/common/BrandLoader";
 import { savePendingVerification } from "@/utils/pendingVerification";
+import PhoneInput from "@/components/common/PhoneInput";
 
 const subscribeToStorage = (onChange: () => void) => {
   window.addEventListener("storage", onChange);
@@ -55,6 +56,9 @@ function SigninContent() {
   const [typedEmail, setTypedEmail] = useState<string | null>(null);
   const email = typedEmail ?? remembered;
   const [password, setPassword] = useState("");
+  // Email is the usual way in; the mobile number is the second choice
+  const [byPhone, setByPhone] = useState(false);
+  const [phone, setPhone] = useState("");
   const [rememberChoice, setRememberChoice] = useState<boolean | null>(null);
   const rememberMe = rememberChoice ?? remembered !== "";
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -105,13 +109,18 @@ function SigninContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage("");
+    if (byPhone && phone.length !== 10) { setErrorMessage("Enter your 10-digit mobile number."); return; }
     setIsSubmitting(true);
     try {
-      const res = await login({ email, password, role: portalRole(mode) });
+      const res = await login({ ...(byPhone ? { phone } : { email }), password, role: portalRole(mode) });
       if (res.success) {
         // Only a confirmed sign-in is remembered, so a mistyped address is never saved
-        applyRememberChoice(localStorage, mode, email, rememberMe);
+        if (!byPhone) applyRememberChoice(localStorage, mode, email, rememberMe);
         onSuccess(res.data?.user?.role);
+      } else if (byPhone && /(EMAIL|PHONE)_NOT_VERIFIED/.test(res.message || "")) {
+        // finishing verification needs the email address, which a mobile sign-in does not give
+        setByPhone(false);
+        setErrorMessage("Your account is not verified yet. Log in with your email address to finish verifying it.");
       } else if (res.message?.includes("EMAIL_NOT_VERIFIED")) {
         savePendingVerification(email, "email");
         router.push("/verify-email");
@@ -155,15 +164,27 @@ function SigninContent() {
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
         <div className="flex flex-col gap-5">
           <div>
-            <label htmlFor="signin-email" className={authLabelClass}>Email address</label>
-            <input id="signin-email" type="email" required autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setTypedEmail(e.target.value)} disabled={isSubmitting} className={authInputClass} />
+            {byPhone ? (
+              <>
+                <label htmlFor="signin-phone" className={authLabelClass}>Mobile number</label>
+                <PhoneInput id="signin-phone" required placeholder="10-digit mobile number" value={phone} onValueChange={setPhone} disabled={isSubmitting} className={authInputClass} />
+              </>
+            ) : (
+              <>
+                <label htmlFor="signin-email" className={authLabelClass}>Email address</label>
+                <input id="signin-email" type="email" required autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setTypedEmail(e.target.value)} disabled={isSubmitting} className={authInputClass} />
+              </>
+            )}
+            <button type="button" onClick={() => { setByPhone((v) => !v); setErrorMessage(""); }} disabled={isSubmitting} className={`mt-2 cursor-pointer text-sm ${authLinkClass}`}>
+              {byPhone ? "Use email instead" : "Use mobile number instead"}
+            </button>
           </div>
           <div>
             <label htmlFor="signin-password" className={authLabelClass}>Password</label>
             <PasswordInput id="signin-password" value={password} onChange={setPassword} placeholder="Enter your password" autoComplete="current-password" disabled={isSubmitting} hiddenIcon="eye" />
             <div className="mt-2 flex items-center justify-between gap-3 text-sm">
               <Link href={forgotPasswordHref(mode)} className={authLinkClass}>Forgot password?</Link>
-              <label className="flex cursor-pointer items-center gap-2 font-medium text-[#666D80]">
+              {!byPhone && <label className="flex cursor-pointer items-center gap-2 font-medium text-[#666D80]">
                 <input
                   type="checkbox"
                   checked={rememberMe}
@@ -179,7 +200,7 @@ function SigninContent() {
                   className="size-4 cursor-pointer accent-[#1F65FF]"
                 />
                 Remember me
-              </label>
+              </label>}
             </div>
           </div>
         </div>

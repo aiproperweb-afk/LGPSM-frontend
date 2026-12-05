@@ -101,7 +101,7 @@ export default function SendBillModal({ quote, kind = "send", busy, error, onCan
           {(!messages || admin) && (
           <p role="status" className="mt-3 rounded-md border border-[#C7D7FE] bg-[#EEF4FF] px-3 py-2 text-[13px] text-[#1D3A8A]">
             {!messages
-              ? <>Printed cards are charged. A guest already paid for is not charged again.</>
+              ? <>Printed cards are charged. A card already paid for is not charged again.</>
               : settling
                   ? <>Records everything <b className="break-words">{organizer}</b> owes on this event so far{settleOnly ? "" : ", including these guests"}. Guests added later are charged again.</>
                   : choice === "later"
@@ -111,7 +111,13 @@ export default function SendBillModal({ quote, kind = "send", busy, error, onCan
           )}
           <p className="py-4 text-base font-medium text-[#15191C] border-b border-[#EAEAEA]">Payment Info</p>
           <div className="border-b border-dashed border-black/15 text-sm font-medium text-[#15191C]/50">
-            <div className={row}><span>Per Head Price</span><span>{rupees(shown.rate ?? 0)}</span></div>
+            {quote.pricingModel === "CHANNEL" ? (
+              // each thing charged for, at its own price (an offline payment covers everything owed, so only its total is known)
+              !settling && quote.lines?.map((l) => <div key={`${l.label}-${l.rate}`} className={row}><span>{l.label}: {l.count} × {rupees(l.rate)}</span><span>{rupees(l.amount)}</span></div>)
+            ) : (
+              <div className={row}><span>Per Head Price</span><span>{rupees(shown.rate ?? 0)}</span></div>
+            )}
+            {quote.pricingModel === "CHANNEL" && !settling && !!quote.creditApplied && <div className={row}><span>Already paid</span><span>− {rupees(quote.creditApplied)}</span></div>}
             <div className={row}><span>{kind === "download" ? "Total Cards" : kind === "both" || settling ? "Total Guests" : "Total Invitees"}</span><span>{shown.invitees}</span></div>
           </div>
           <div className="border-b border-dashed border-black/15 text-sm font-medium text-[#15191C]/50">

@@ -1,4 +1,5 @@
 import { apiClient, ApiResponse } from "./apiClient";
+import type { ChannelRates } from "@/utils/channelRates";
 
 // Mirrors Backend models/PlatformSettings.ts
 export interface EventFeatureSettings {
@@ -34,6 +35,7 @@ export interface PriceRateChange {
 
 export interface PricingSettings {
   ratePerInvitee: number | null;
+  channelRates: ChannelRates;
   /** GST (%) added to every invitation bill */
   gstPercent: number;
   currency: string;
@@ -50,6 +52,8 @@ export interface EarningsRow {
   createdAt: string;
   invitesSent: number;
   ratePerInvitee: number | null;
+  /** set for events priced per channel */
+  rates?: ChannelRates | null;
   rateSource: "organizer" | "locked" | "historical" | "unset";
   amount: number | null;
 }
@@ -83,8 +87,9 @@ export const platformSettingsService = {
   updatePushPreferences: (prefs: NotificationPreferences) =>
     apiClient<NotificationPreferences>("/api/v1/settings/push-notifications", { method: "PUT", body: JSON.stringify(prefs) }, true),
   getPricing: () => apiClient<PricingSettings>("/api/v1/settings/pricing", { method: "GET" }, true),
-  updateRate: (ratePerInvitee: number): Promise<ApiResponse<PricingSettings>> =>
-    apiClient<PricingSettings>("/api/v1/settings/pricing", { method: "PUT", body: JSON.stringify({ ratePerInvitee }) }, true),
+  /** Super Admin: the platform's price for each channel */
+  updateRates: (channelRates: ChannelRates): Promise<ApiResponse<PricingSettings>> =>
+    apiClient<PricingSettings>("/api/v1/settings/pricing", { method: "PUT", body: JSON.stringify({ channelRates }) }, true),
   updateGst: (gstPercent: number): Promise<ApiResponse<PricingSettings>> =>
     apiClient<PricingSettings>("/api/v1/settings/gst", { method: "PUT", body: JSON.stringify({ gstPercent }) }, true),
   getEarnings: (from?: string, to?: string) => {

@@ -6,7 +6,8 @@ import PageHeader from "@/components/common/PageHeader";
 import React, { useState, useEffect } from "react";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import { EarningsRecord } from "@/types/earnings";
-import EarningsOverviewCard from "@/components/earnings/EarningsOverviewCard";
+import ChannelRatesCard from "@/components/settings/ChannelRatesCard";
+import type { ChannelRates } from "@/utils/channelRates";
 import EarningsStatsRow from "@/components/earnings/EarningsStatsRow";
 import EarningsTable from "@/components/earnings/EarningsTable";
 import { EarningsData, platformSettingsService } from "@/services/platformSettingsService";
@@ -15,16 +16,15 @@ import { groupByOrganizer, matchesSearch, showPickedEvent } from "@/utils/earnin
 
 export default function EarningsPage() {
   const [activeTab, setActiveTab] = useState<"organizer" | "event">("organizer");
-  // The rate in force for new events. Each row below uses the rate locked on that event when it was created.
-  const [rate, setRate] = useState<number | null>(null);
-  const [tempRate, setTempRate] = useState<number>(1);
+  // The platform's prices in force for new events. Each row below uses the prices of that event.
+  const [rates, setRates] = useState<ChannelRates | null>(null);
   const [savingRate, setSavingRate] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
-  const [isSavedNotice, setIsSavedNotice] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   // By Organizer: the event each row is showing, by row id (none = the totals of all its events)
   const [pickedEvents, setPickedEvents] = useState<Record<string, string>>({});
 
@@ -43,8 +43,6 @@ export default function EarningsPage() {
       if (cancelled) return;
       if (res.success && res.data) {
         setEarnings(res.data);
-        setRate(res.data.currentRate);
-        if (!quiet && res.data.currentRate !== null) setTempRate(res.data.currentRate);
       } else if (!quiet) {
         setLoadError(res.message || "Failed to load earnings.");
       }
@@ -53,6 +51,12 @@ export default function EarningsPage() {
     return () => {
       cancelled = true;
     };
+  }, [liveTick]);
+
+  useEffect(() => {
+    let cancelled = false;
+    platformSettingsService.getPricing().then((res) => { if (!cancelled && res.success && res.data) setRates(res.data.channelRates); });
+    return () => { cancelled = true; };
   }, [liveTick]);
 
   const fromDate = startDate.trim() ? parseEventDate(startDate) : null;
@@ -74,6 +78,7 @@ export default function EarningsPage() {
       dateOfPayment: "—",
       invites: ev.invitesSent,
       rate: ev.ratePerInvitee,
+      rates: ev.rates ?? undefined,
       amount: ev.amount ?? 0,
       eventStart: ev.eventStart,
     }));
@@ -86,20 +91,18 @@ export default function EarningsPage() {
   const estimatedTotal = eventRecords.reduce((sum, r) => sum + r.amount, 0);
   const organizersBilled = organizerRecords.filter((r) => r.invites > 0).length;
 
-  const handleSaveRate = async () => {
-    // saving the rate already in force is allowed: it brings events with nothing sent up to it
-    if (savingRate || !(tempRate >= 1 && tempRate <= 20)) return;
+  const handleSaveRates = async (next: ChannelRates) => {
+    if (savingRate) return;
     setSavingRate(true);
-    const res = await platformSettingsService.updateRate(tempRate);
+    const res = await platformSettingsService.updateRates(next);
     setSavingRate(false);
     if (!res.success || !res.data) {
-      setLoadError(res.message || "The rate could not be saved, so it is unchanged.");
+      setLoadError(res.message || "The prices could not be saved, so they are unchanged.");
       return;
     }
-    setRate(res.data.ratePerInvitee);
-    setIsSavedNotice(true);
-    setTimeout(() => setIsSavedNotice(false), 4000);
-    setLiveTick((n) => n + 1); // the rows are read again with the new rate
+    setRates(res.data.channelRates);
+    setSavedNotice("The new prices apply to new events and to events with nothing sent yet.");
+    setLiveTick((n) => n + 1); // the rows are read again with the new prices
   };
 
   const toggleSelectAll = () => {
@@ -152,18 +155,12 @@ export default function EarningsPage() {
       <PageHeader title="Earnings" />
 
       <div className="px-4 sm:px-6 pt-7 w-full space-y-6 bg-white pb-24">
-        <EarningsOverviewCard
-          rate={rate}
-          tempRate={tempRate}
-          setTempRate={setTempRate}
-          onSaveRate={handleSaveRate}
-          saving={savingRate}
-          isSavedNotice={isSavedNotice}
-        />
+        {rates && <ChannelRatesCard key={JSON.stringify(rates)} title="Earnings Overview" rates={rates} saving={savingRate} onSave={handleSaveRates} />}
+        <PopupMessage message={savedNotice} type="success" title="Prices updated" onClose={() => setSavedNotice(null)} />
 
         <p className="text-[11px] text-gray-500 font-medium -mt-2">
-          Invite counts are the invitations actually charged for each event. An event with nothing sent yet shows the current rate; once
-          invitations go out it keeps the rate they were sent at. An organizer with a rate of their own is charged that.
+          Amounts are what each event&apos;s guests actually received, at that event&apos;s prices, before GST. An event with nothing sent yet follows the
+          current prices; once invitations go out it keeps the prices they were sent at. An organizer with prices of their own is charged those.
           These are amounts due, not payments: online payments are not configured.
         </p>
 

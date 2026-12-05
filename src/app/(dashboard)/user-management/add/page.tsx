@@ -28,7 +28,7 @@ function AddUserContent() {
   const router = useRouter();
   const search = useSearchParams();
   const openedByLink = search.get("new") === "1";
-  // Opened from an event's Assign System Users tab: the new account goes straight onto that event
+  // Opened from an event's Assign System Users tab: "Assign User" after adding goes back there for the new account
   const fromEventId = search.get("event");
   // Opened from All Users after adding someone: show that organizer's system users
   const organizerParam = search.get("organizer");
@@ -105,20 +105,15 @@ function AddUserContent() {
   }, [loadSystemUsers]);
 
   const handleCreated = async (created: UserData, forOrganizerId: string) => {
-    // From an event's tab: put the new user on that event (all sessions) so it shows there straight away
-    let assignNote: string | null = null;
-    if (fromEventId && created._id) {
-      const assigned = await assignmentService.saveAssignment(fromEventId, created._id, []);
-      if (!assigned.success) assignNote = `${created.fullName} was added to your system users, but could not be assigned to this event. ${assigned.message || ""}`.trim();
-    }
     setAddedUserName(created.fullName);
-    setIsAddUserModalOpen(false);
     // the list follows the organizer the user was added for
     if (isAdmin && forOrganizerId && forOrganizerId !== organizerId) rememberOrganizer(forOrganizerId);
-    // Opened from another page: go back to it, where the new user now shows in the list
-    if (assignNote) setFormError(assignNote);
-    else if (openedByLink) router.back();
     await loadSystemUsers();
+  };
+  // "Assign User": opened from an event, that event's tab opens its sessions window for this person; otherwise All Users asks which event
+  const assignNewUser = (userId: string) => {
+    setIsAddUserModalOpen(false);
+    router.replace(fromEventId ? `/events/${fromEventId}/assign-users?assign=${userId}` : `/user-management?assign=${userId}`);
   };
 
   const query = searchQuery.trim().toLowerCase();
@@ -163,7 +158,7 @@ function AddUserContent() {
           <PopupMessage message={formError} onClose={() => setFormError(null)} />
 
           {/* Success Notification Banner */}
-          <PopupMessage message={addedUserName ? `User “${addedUserName}” added successfully!` : null} type="success" onClose={() => setAddedUserName("")} />
+          <PopupMessage message={!isAddUserModalOpen && addedUserName ? `User “${addedUserName}” added successfully!` : null} type="success" onClose={() => setAddedUserName("")} />
 
           {loadingUsers ? (
             <TableSkeleton rows={5} cols={3} label="Loading system users" />
@@ -233,6 +228,7 @@ function AddUserContent() {
           lockOrganizer={!!fromEventId}
           onClose={cancelModal}
           onCreated={handleCreated}
+          onAssign={assignNewUser}
         />
       )}
     </div>

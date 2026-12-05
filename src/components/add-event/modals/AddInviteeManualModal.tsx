@@ -1,6 +1,6 @@
 "use client";
 
-import PhoneInput from "@/components/common/PhoneInput";
+import ContactPhoneInput from "@/components/common/ContactPhoneInput";
 import PopupMessage from "@/components/common/PopupMessage";
 import React, { useState, useEffect, useRef } from "react";
 import { gsap } from "gsap";
@@ -252,10 +252,11 @@ export default function AddInviteeManualModal({
                 Mobile Number
                 <span className="text-[#6B6B6B] font-normal text-xs ml-1">(required if no email)</span>
               </label>
-              <PhoneInput
+              <ContactPhoneInput
                 id="ai-mobile"
                 value={mobile}
                 onValueChange={(v) => setMobile(v)}
+                onPicked={(c) => { if (c.name && !name.trim()) setName(c.name); if (c.email && !email.trim()) setEmail(c.email); }}
                 placeholder="e.g. +91 98765 43210"
                 className={inputClass}
                 autoComplete="off"

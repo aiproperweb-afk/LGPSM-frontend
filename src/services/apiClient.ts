@@ -10,6 +10,8 @@ export interface ApiResponse<T = unknown> {
   success?: boolean;
   message?: string;
   data?: T;
+  /** something the person should be told although the request worked */
+  notice?: string;
   error?: string;
   /** Machine-readable reason some endpoints add to error responses (e.g. QR check-in rejections) */
   code?: string;

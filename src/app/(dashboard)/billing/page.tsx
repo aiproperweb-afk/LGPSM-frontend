@@ -244,10 +244,10 @@ export default function BillingPage() {
                   <tr key={`due-${b.eventId}`} className="border-b border-[#E0E0E0] h-[46px] bg-[#F8FAFF]">
                     <td className="px-4" />
                     <td className="px-4 text-[#6B6B6B]">Not paid yet</td>
-                    <td className="px-4">{b.eventName}{b.requestedInvitees ? <span className="block text-xs font-medium text-[#854D0E]">The administrator is waiting to send {b.requestedInvitees} WhatsApp invitation{b.requestedInvitees === 1 ? "" : "s"}</span> : null}{b.payBy ? <span className={`block text-xs font-medium ${b.overdue ? "text-[#B42318]" : "text-[#854D0E]"}`}>{b.overdue ? `Overdue: was due by ${formatDeadline(b.payBy)}` : `Pay by ${formatDeadline(b.payBy)}`}</span> : null}</td>
+                    <td className="px-4">{b.eventName}{b.requestedInvitees ? <span className="block text-xs font-medium text-[#854D0E]">The administrator is waiting to send {b.requestedInvitees} invitation{b.requestedInvitees === 1 ? "" : "s"}</span> : null}{b.payBy ? <span className={`block text-xs font-medium ${b.overdue ? "text-[#B42318]" : "text-[#854D0E]"}`}>{b.overdue ? `Overdue: was due by ${formatDeadline(b.payBy)}` : `Pay by ${formatDeadline(b.payBy)}`}</span> : null}</td>
                     <td className="px-4">{b.dueInvitees}</td>
                     <td className="px-4 text-[#6B6B6B]">—</td>
-                    <td className="px-4 font-medium text-[#15191C]" title={`${b.dueInvitees} invitation${b.dueInvitees === 1 ? "" : "s"} × ${money(b.ratePerInvitee ?? 0)} + ${b.gstPercent ?? 0}% GST`}>{money(b.due)}</td>
+                    <td className="px-4 font-medium text-[#15191C]" title={b.pricingModel === "CHANNEL" ? `${money(b.dueSubtotal ?? 0)} + ${b.gstPercent ?? 0}% GST` : `${b.dueInvitees} invitation${b.dueInvitees === 1 ? "" : "s"} × ${money(b.ratePerInvitee ?? 0)} + ${b.gstPercent ?? 0}% GST`}>{money(b.due)}</td>
                     <td className="px-4 text-right">
                       {/* unpaid: only Pay now (nothing to download until it is paid) */}
                       <button type="button" disabled={paying !== null} onClick={() => pay(b)} className="h-[34px] px-4 bg-[#1F65FF] hover:bg-[#1A56DB] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold rounded-lg cursor-pointer">

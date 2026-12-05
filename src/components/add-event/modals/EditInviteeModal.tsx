@@ -1,6 +1,6 @@
 "use client";
 
-import PhoneInput from "@/components/common/PhoneInput";
+import ContactPhoneInput from "@/components/common/ContactPhoneInput";
 import React, { useState, useEffect, useRef } from "react";
 import { MAX_GUESTS_PER_PASS, parseGuestCount } from "@/utils/guestCount";
 import { gsap } from "gsap";
@@ -121,7 +121,7 @@ export default function EditInviteeModal({
             <label className="block text-xs font-semibold text-gray-700 mb-1.5">
               Mobile Phone Number<span className="text-red-500 ml-0.5">*</span>
             </label>
-            <PhoneInput
+            <ContactPhoneInput
               required
               value={phone}
               onValueChange={(v) => setPhone(v)}

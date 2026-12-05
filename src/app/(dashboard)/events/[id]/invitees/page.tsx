@@ -38,6 +38,7 @@ import { asInvitationChannel } from "@/utils/invitationChannel";
 import PageHeader from "@/components/common/PageHeader";
 import ColumnPicker from "@/components/common/ColumnPicker";
 import { allowedIn } from "@/utils/sessionAccess";
+import { billNoteFor } from "@/utils/channelRates";
 import ButtonIcon from "@/components/common/ButtonIcons";
 import CustomDropdown from "@/components/common/CustomDropdown";
 import EventHeader from "@/components/events/EventHeader";
@@ -405,14 +406,14 @@ export default function InviteesManagementPage() {
     return sentIds;
   };
 
-  // Invitations and printed cards that have a price are charged per guest: the bill is shown first when there is something to pay
+  // Invitations on every channel and printed cards that have a price are charged per guest: the bill is shown first when there is something to pay
   // (Figma 2001:2467). An organizer pays it; an administrator sees the organizer's bill and asks them to pay.
   const guestOf = (h: InvitationData) => (typeof h.inviteeId === "object" && h.inviteeId ? h.inviteeId._id : String(h.inviteeId));
   const billIdsFor = (kind: ActionMode | "resend", targets?: InvitationData[], cards?: string[]) =>
     kind === "download" ? cards ?? downloadIds : kind === "resend" ? (targets || []).map(guestOf) : sendTargets.map((t) => t._id);
   const showBillOrSend = async (kind: ActionMode | "resend" = "send", given: { targets?: InvitationData[]; cards?: string[] } = {}): Promise<boolean> => {
     // a download is billed for the guests asked for; a send (and a send that is followed by cards) for the guests being invited
-    if (kind === "download" ? isAdmin : channel === "EMAIL") return false; // an administrator's downloads are not charged, and no bill is made for e-mail yet
+    if (kind === "download" && isAdmin) return false; // an administrator's downloads are not charged
     const ids = billIdsFor(kind, given.targets, given.cards);
     if (ids.length === 0) return false;
     const res = await billingService.quote(eventId, ids, kind === "download" ? { purpose: "CARDS" } : { channel });
@@ -440,7 +441,7 @@ export default function InviteesManagementPage() {
       const confirmed = await billingService.confirmPayment({ providerOrderId: result.providerOrderId, providerPaymentId: result.providerPaymentId, signature: result.signature });
       if (!confirmed.success) { setBillError(confirmed.message || "We could not confirm the payment. If money was debited it is kept as credit for this event; check Billing."); return; }
       setBill(null);
-      // paid: what the organizer asked for now goes ahead (one payment covers a guest's WhatsApp invitation and card, so neither is charged twice)
+      // paid: what the organizer asked for now goes ahead
       await runPaid(bill.kind, bill.targets);
     } finally {
       setBillBusy(false);
@@ -452,7 +453,7 @@ export default function InviteesManagementPage() {
     setBillBusy(true);
     setBillError(null);
     try {
-      const res = await billingService.requestPayment(eventId, bill.ids);
+      const res = await billingService.requestPayment(eventId, bill.ids, channel);
       if (!res.success || !res.data) { setBillError(res.message || "The payment request could not be sent. Please try again."); return; }
       setBill(null);
       showAlert(res.data.requested ? `Payment request sent to ${res.data.organizerName || "the organizer"}. Send the invitations again once they have paid.` : "There is nothing left to pay for these guests. You can send them now.", "success");
@@ -477,7 +478,7 @@ export default function InviteesManagementPage() {
     setBillBusy(true);
     setBillError(null);
     try {
-      const res = await billingService.settle(eventId, chosen.ids, note);
+      const res = await billingService.settle(eventId, chosen.ids, note, channel);
       if (!res.success) { setBillError(res.message || "The payment could not be recorded. Please try again."); return; }
       setBill(null);
       await runPaid(chosen.kind, chosen.targets);
@@ -524,7 +525,7 @@ export default function InviteesManagementPage() {
       const ids = asked.filter((id) => reached.includes(id));
       if (ids.length === 0) return;
       setDownloadIds(ids);
-      // sent by email (free), the cards still have to be paid for
+      // the invitations have gone; the cards have their own price
       if (!(await showBillOrSend("download", { cards: ids }))) setDownloadOpen(true);
     }
   };
@@ -539,19 +540,10 @@ export default function InviteesManagementPage() {
     const asked = ++noteAsked.current;
     setBillNote(null);
     if (ids.length === 0 || (mode === "download" && isAdmin)) return;
-    if (mode !== "download" && via === "EMAIL") return; // nothing to pay, so nothing is said about money
     const res = await billingService.quote(eventId, ids, mode === "download" ? { purpose: "CARDS" } : { channel: via }).catch(() => null);
     const q = res?.success ? res.data : null;
     if (!q || asked !== noteAsked.current) return;
-    const what = mode === "download" ? "card" : "guest";
-    const count = `${q.invitees} ${what}${q.invitees === 1 ? "" : "s"}`;
-    setBillNote(
-      q.whatsappUnavailable ? "WhatsApp is not set up on the server yet, so nothing is charged and no WhatsApp message will go out."
-        : q.rate === null ? "No price is set for this event, so there is nothing to pay."
-        : q.payable && isAdmin ? `This is charged to ${q.organizerName || "the organizer"}: ${formatMoney(q.total)} (including ${q.gstPercent}% GST) for ${count}.`
-        : q.payable ? `Next you will pay ${formatMoney(q.total)} (including ${q.gstPercent}% GST) for ${count}.`
-        : "There is nothing to pay for these guests."
-    );
+    setBillNote(billNoteFor(q, mode === "download" ? "CARDS" : via, isAdmin, formatMoney));
   };
   const startAction = (mode: ActionMode) => {
     if (mode === "download") {
@@ -676,8 +668,12 @@ export default function InviteesManagementPage() {
       setTooLarge(rows.length);
       return;
     }
-    if (invitees.length === 0) {
-      await runImport(rows, upload.file.name, "REPLACE");
+    // Replace is only a question when there is something to replace where the file is going: the chosen session's guests, or the whole
+    // event's. With nobody there the file is simply added, which cannot touch any other session.
+    const targetSession = sessions.find((x) => x._id === targetListId);
+    const inTarget = targetSession ? invitees.filter((i) => allowedIn(i, targetSession)) : invitees;
+    if (inTarget.length === 0) {
+      await runImport(rows, upload.file.name, "APPEND");
       return;
     }
     setImportChoice({ rows, fileName: upload.file.name, sentSets: null, previews: null, previewError: null });
@@ -993,7 +989,7 @@ export default function InviteesManagementPage() {
             {owed?.owed && (
               <div role="status" className={`flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm ${owed.payBy && new Date(owed.payBy).getTime() < pageOpenedAt ? "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]" : "border-[#FDE68A] bg-[#FFFBEB] text-[#854D0E]"}`}>
                 <span className="min-w-0 break-words">
-                  <b>{owed.organizerName || "The organizer"}</b> owes {formatMoney(owed.owed.total)} for {owed.owed.invitees} WhatsApp invitation{owed.owed.invitees === 1 ? "" : "s"} (Pay Later).
+                  <b>{owed.organizerName || "The organizer"}</b> owes {formatMoney(owed.owed.total)} for {owed.owed.invitees} invitation{owed.owed.invitees === 1 ? "" : "s"} (Pay Later).
                   {owed.payBy ? ` ${new Date(owed.payBy).getTime() < pageOpenedAt ? "Overdue since" : "Due by"} ${formatDeadline(owed.payBy)}.` : ""}
                 </span>
                 <button type="button" onClick={() => { setBillError(null); setRecordOpen(true); }} className="shrink-0 rounded-md bg-white px-4 py-2 text-sm font-semibold text-[#1F65FF] border border-[#1F65FF] hover:bg-[#EEF4FF] cursor-pointer">Mark settled</button>

@@ -1,3 +1,4 @@
+import type { ChannelRates } from "@/utils/channelRates";
 import { listAllPages } from "./listAll";
 import { apiClient, ApiResponse } from "./apiClient";
 import { UserData, tokenStorage } from "./tokenStorage";
@@ -13,15 +14,15 @@ export interface UpdateProfilePayload {
 
 export interface OrganizerEraseSummary { name: string; email: string; events: number; openEvents: number; invitees: number; checkIns: number; invoices: number; systemUsers: number; templates: number; amountDue: number; currency: string }
 
-export interface OrganizerRate { customRate: number | null; defaultRate: number | null; effectiveRate: number | null; currency: string }
+export interface OrganizerRate { customRate: number | null; defaultRate: number | null; effectiveRate: number | null; currency: string; channelRates: ChannelRates; defaultChannelRates: ChannelRates; customChannelRates: boolean }
 
 export const userService = {
   getTemporaryPassword: (id: string) => apiClient<{ password: string | null }>(`/api/users/${id}/temporary-password`, { method: "GET" }, true),
 
   /** Admin: the rate charged per invitee to one organizer (their own when set, otherwise the platform rate) */
   getOrganizerRate: (id: string) => apiClient<OrganizerRate>(`/api/users/${id}/rate`, { method: "GET" }, true),
-  /** Admin: set the organizer's own per-invitee rate; null removes it so the platform rate applies again */
-  setOrganizerRate: (id: string, ratePerInvitee: number | null) => apiClient<OrganizerRate>(`/api/users/${id}/rate`, { method: "PUT", body: JSON.stringify({ ratePerInvitee }) }, true),
+  /** Admin: set the organizer's own price per channel; null removes it so the platform prices apply again */
+  setOrganizerRates: (id: string, channelRates: ChannelRates | null) => apiClient<OrganizerRate>(`/api/users/${id}/rate`, { method: "PUT", body: JSON.stringify({ channelRates }) }, true),
 
   async getProfile(): Promise<ApiResponse<UserData>> {
     const response = await apiClient<UserData>("/api/users/profile", { method: "GET" }, true);

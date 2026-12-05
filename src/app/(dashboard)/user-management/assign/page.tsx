@@ -231,6 +231,7 @@ export default function AssignedSystemUsersPage() {
 
       if (res.success) {
         const createdId = (res.data as { _id?: string } | undefined)?._id;
+        if (res.notice) setErrorFeedback(res.notice);
         setIsAddUserModalOpen(false);
         setAddUserData({ userName: "", contactNo: "", email: "", password: "" });
         setAddUserOrganizerId("");

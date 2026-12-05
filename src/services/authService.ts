@@ -17,7 +17,9 @@ export interface RegisterPayload {
 }
 
 export interface LoginPayload {
-  email: string;
+  /** one of the two: the email address (the usual way) or the 10-digit mobile number */
+  email?: string;
+  phone?: string;
   password: string;
   role?: string;
 }

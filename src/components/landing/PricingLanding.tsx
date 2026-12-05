@@ -5,13 +5,11 @@ import { approvedLink } from "@/components/cms/approvedContent";
 import Link from "next/link";
 import { BLUE_GRADIENT } from "./BlueButton";
 import Reveal from "./Reveal";
+import LivePricing from "./LivePricing";
 import { Container, Headline } from "./ui";
 
-// Figma node 66:6767 — pricing. The rate shown is the design's example; the live rate is set by the platform admin.
-const RATE = 3;
+// Figma node 66:6767 — pricing. The prices are the platform's live ones (set by the administrator); the decided defaults show until they load.
 const GUESTS = 510;
-const GST = 0.18;
-const inr = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const FEATURES = [
   "Unique QR invitation for every guest", "Delivery by email and WhatsApp", "Templates or your own design", "RSVP and food-preference collection",
   "Multiple sessions and access rules", "Staff accounts for your team", "Live check-in dashboard", "Full event report and downloads",
@@ -35,8 +33,6 @@ const TRUST = [
 ];
 
 export default function PricingLanding({ heading, description, signupLabel, signupHref, contactLabel, contactHref, volumeHeading, volumeDescription }: HomeContent["PricingLanding"]) {
-  const subtotal = GUESTS * RATE;
-  const gst = subtotal * GST;
   return (
     <SiteElement site="PricingLanding-3"><section id="pricing" className="scroll-mt-[69px] bg-white py-14 sm:py-20">
       <Container className="flex flex-col items-center gap-10 sm:gap-14">
@@ -54,12 +50,12 @@ export default function PricingLanding({ heading, description, signupLabel, sign
             </div>
             <SiteElement site="PricingLanding-7"><div className="relative flex flex-col">
               <SiteElement site="PricingLanding-8"><div className="flex flex-col justify-between gap-6 px-6 py-7 sm:px-10 lg:h-[236px] lg:gap-0">
-                <SiteElement site="PricingLanding-9"><p className="text-[17px] font-semibold text-[#8FB2FF]">Pay per invitee</p></SiteElement>
+                <SiteElement site="PricingLanding-9"><p className="text-[17px] font-semibold text-[#8FB2FF]">Pay per guest</p></SiteElement>
                 <SiteElement site="PricingLanding-10"><div className="flex flex-col">
-                  <SiteElement site="PricingLanding-11"><p className="font-[family-name:var(--font-inter)] text-[72px] font-bold leading-[0.9] sm:text-[84px]">₹{RATE}</p></SiteElement>
-                  <SiteElement site="PricingLanding-12"><p className="text-[17px] text-[#A9B4CF]">per invitee + GST</p></SiteElement>
+                  <SiteElement site="PricingLanding-11"><p className="font-[family-name:var(--font-inter)] text-[72px] font-bold leading-[0.9] sm:text-[84px]"><LivePricing figure="email" /></p></SiteElement>
+                  <SiteElement site="PricingLanding-12"><p className="text-[17px] text-[#A9B4CF]">per guest by email + GST<span className="mt-2 block text-[15px] text-[#E1E7F2]"><LivePricing figure="others" /></span></p></SiteElement>
                 </div></SiteElement>
-                <SiteElement site="PricingLanding-13"><p className="text-[17px] font-semibold">One price, every feature included</p></SiteElement>
+                <SiteElement site="PricingLanding-13"><p className="text-[17px] font-semibold">Every feature included</p></SiteElement>
               </div></SiteElement>
               <SiteElement site="PricingLanding-14"><div className="flex flex-col gap-6 px-6 py-7 sm:px-10">
                 <SiteElement site="PricingLanding-15"><ul className="grid grid-cols-1 gap-x-5 gap-y-3 sm:grid-cols-2">
@@ -82,10 +78,10 @@ export default function PricingLanding({ heading, description, signupLabel, sign
               <SiteElement site="PricingLanding-21"><div className="relative flex w-full flex-col gap-[17px] lg:w-[413px]">
                 <SiteElement site="PricingLanding-22"><p className="text-[17px] font-bold leading-[1.2]">Worked example: {GUESTS} guests</p></SiteElement>
                 <dl className="flex flex-col gap-[13px] border-b border-white pb-5 text-[17px] font-medium">
-                  <SiteElement site="PricingLanding-23"><div className="flex justify-between gap-4"><SiteElement site="PricingLanding-24"><dt>{GUESTS} guests × ₹{RATE}</dt></SiteElement><SiteElement site="PricingLanding-25"><dd>{inr(subtotal)}</dd></SiteElement></div></SiteElement>
-                  <SiteElement site="PricingLanding-26"><div className="flex justify-between gap-4"><SiteElement site="PricingLanding-27"><dt>GST (18%)</dt></SiteElement><SiteElement site="PricingLanding-28"><dd>{inr(gst)}</dd></SiteElement></div></SiteElement>
+                  <SiteElement site="PricingLanding-23"><div className="flex justify-between gap-4"><SiteElement site="PricingLanding-24"><dt><LivePricing figure="exampleLine" guests={GUESTS} /></dt></SiteElement><SiteElement site="PricingLanding-25"><dd><LivePricing figure="subtotal" guests={GUESTS} /></dd></SiteElement></div></SiteElement>
+                  <SiteElement site="PricingLanding-26"><div className="flex justify-between gap-4"><SiteElement site="PricingLanding-27"><dt><LivePricing figure="gstLabel" /></dt></SiteElement><SiteElement site="PricingLanding-28"><dd><LivePricing figure="gst" guests={GUESTS} /></dd></SiteElement></div></SiteElement>
                 </dl>
-                <SiteElement site="PricingLanding-29"><div className="flex justify-between gap-4 border-b border-white pb-5 text-[17px] font-bold"><SiteElement site="PricingLanding-30"><span>Total</span></SiteElement><SiteElement site="PricingLanding-31"><span>{inr(subtotal + gst)}</span></SiteElement></div></SiteElement>
+                <SiteElement site="PricingLanding-29"><div className="flex justify-between gap-4 border-b border-white pb-5 text-[17px] font-bold"><SiteElement site="PricingLanding-30"><span>Total</span></SiteElement><SiteElement site="PricingLanding-31"><span><LivePricing figure="total" guests={GUESTS} /></span></SiteElement></div></SiteElement>
               </div></SiteElement>
             </div></SiteElement>
             <SiteElement site="PricingLanding-32"><div className="flex flex-col items-start justify-center gap-3 rounded-[19px] border border-[#CDC4C4] px-6 py-7 sm:px-10">

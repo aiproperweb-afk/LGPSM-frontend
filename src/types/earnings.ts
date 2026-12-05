@@ -6,6 +6,8 @@ export interface EarningsRecord {
   invites: number;
   /** null when no rate was in force for this event */
   rate: number | null;
+  /** set for events priced per channel */
+  rates?: import("@/utils/channelRates").ChannelRates;
   /** an organizer's row whose events are charged at different rates */
   mixedRates?: boolean;
   amount: number;

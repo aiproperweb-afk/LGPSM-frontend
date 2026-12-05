@@ -2,7 +2,7 @@
 
 import { filterPrimaryButtonClass, filterSecondaryButtonClass } from "@/components/common/filterButtons";
 import AlertIcon from "@/components/common/AlertIcon";
-import PhoneInput from "@/components/common/PhoneInput";
+import ContactPhoneInput from "@/components/common/ContactPhoneInput";
 import PopupMessage from "@/components/common/PopupMessage";
 import ListControls, { addButtonClass } from "@/components/common/ListControls";
 import PageHeader from "@/components/common/PageHeader";
@@ -65,7 +65,8 @@ export default function AllUsersPage() {
   // "Add User" opens the form right here; admins choose the organizer in it
   const [addOpen, setAddOpen] = useState(false);
   const [organizers, setOrganizers] = useState<UserData[]>([]);
-  const [added, setAdded] = useState<{ name: string; organizerId: string; organizerName: string } | null>(null);
+  // someone to assign straight away: just added here, or on the Add User page (?assign=)
+  const [assignRequest, setAssignRequest] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("assign")));
   useEffect(() => {
     if (!isAdminView) return;
     let live = true;
@@ -399,6 +400,19 @@ export default function AllUsersPage() {
     setAddingToSession(!!(target && filterSession));
     setIsAssignModalOpen(true);
   };
+  useEffect(() => {
+    if (!assignRequest || isLoading || !users.some((u) => u.id === assignRequest)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-time hand-over, once the list holds the person
+    setSelectedIds([assignRequest]);
+    openAssign();
+    setAssignRequest(null);
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+  });
+  // "Assign User" at the top: for the ticked users; with nobody ticked it says what to do
+  const assignFromTop = () => {
+    if (selectedIds.length === 0) { setErrorFeedback(users.length === 0 ? "Add a system user first, then assign them." : "Tick the users you want to assign in the list, then press Assign User."); return; }
+    openAssign();
+  };
   const radio = (selected: boolean) => `size-6 shrink-0 rounded-full border-2 ${selected ? "border-[#1A9242] border-[7px]" : "border-[#C9C9C9]"}`;
   const option = (label: string, selected: boolean, onPick: () => void) => (
     <button key={label} type="button" role="radio" aria-checked={selected} onClick={onPick} className="flex w-full items-center gap-3 py-2.5 text-left text-base text-[#15191C] cursor-pointer hover:bg-gray-50 rounded-md">
@@ -414,7 +428,6 @@ export default function AllUsersPage() {
 
       {/* Page Content */}
       <div className="px-4 sm:px-6 pt-[30px] w-full space-y-6 bg-white pb-24">
-        <PopupMessage message={added ? `User “${added.name}” added${added.organizerName ? ` under ${added.organizerName}` : ""}.` : null} type="success" title="User added" action={isAdminView && added?.organizerId ? { label: `View ${added.organizerName ? `${added.organizerName}'s` : "the organizer's"} system users`, onClick: () => router.push(`/user-management/add?organizer=${added.organizerId}`) } : undefined} onClose={() => setAdded(null)} />
         <PopupMessage message={errorFeedback} onClose={() => setErrorFeedback(null)} />
 
         {/* Controls (Figma 450:6796 / 217:23029) */}
@@ -431,6 +444,9 @@ export default function AllUsersPage() {
           >
             <Icon name="events/filter" width={20} height={20} />
             {activeFilterCount > 0 && <span className="absolute top-1.5 right-1 size-4 rounded-full bg-[#1F65FF] text-white text-[10px] flex items-center justify-center">{activeFilterCount}</span>}
+          </button>
+          <button type="button" onClick={assignFromTop} className="inline-flex items-center justify-center h-[51px] px-6 border-2 border-[#1F65FF] text-[#1F65FF] hover:bg-[#EAF1FF] text-base font-semibold rounded-lg whitespace-nowrap cursor-pointer">
+            Assign User
           </button>
           <button type="button" onClick={() => setAddOpen(true)} className={`${addButtonClass} cursor-pointer`}>
             <Icon name="events/add-white" width={24} height={24} />
@@ -739,9 +755,9 @@ aria-label={`Select ${u.name}`}
 
               <div className="space-y-1.5">
                 <label className="text-sm font-medium text-[#15191C]">Contact No</label>
-                <PhoneInput
+                <ContactPhoneInput
                   value={editFormData.phone}
-                  onValueChange={(v) => setEditFormData({ ...editFormData, phone: v })}
+                  onValueChange={(v) => setEditFormData((f) => ({ ...f, phone: v }))}
                   className="w-full min-h-[47px] px-3.5 py-3 bg-[#FAFAFA] border border-[#E0E0E0] rounded-md text-xs text-gray-800 placeholder:text-[#6B6B6B] focus:outline-none focus:border-black transition-colors"
                 />
               </div>
@@ -846,12 +862,8 @@ aria-label={`Select ${u.name}`}
           isAdmin={isAdminView}
           organizers={organizers}
           onClose={() => setAddOpen(false)}
-          onCreated={async (created, organizerId) => {
-            const org = organizers.find((o) => o._id === organizerId);
-            setAdded({ name: created.fullName, organizerId, organizerName: (org?.profile?.organizationName as string) || org?.fullName || "" });
-            setAddOpen(false);
-            await fetchUsersAndAssignments();
-          }}
+          onCreated={async () => { await fetchUsersAndAssignments(); }}
+          onAssign={(userId) => { setAddOpen(false); setAssignRequest(userId); }}
         />
       )}
     </div>

@@ -1,4 +1,5 @@
-import { inviteeConfigFor, templateRow, type InviteeFieldConfig } from "@/utils/inviteeFields";
+import { expectedColumnsFor, inviteeConfigFor, templateRow, type InviteeFieldConfig } from "./inviteeFields.ts";
+import { keepAsText } from "./textColumn.ts";
 
 // Column layout accepted by POST /api/v1/events/:eventId/invitees/import.
 // The columns come from the event's configuration (see inviteeFields.ts), the same list the manual Add Invitee form uses.
@@ -10,6 +11,7 @@ export async function downloadInviteeTemplate(cols: TemplateColumns = {}): Promi
   try {
     const XLSX = await import("xlsx");
     const worksheet = XLSX.utils.json_to_sheet([templateRow(cols)]);
+    keepAsText(XLSX, worksheet, expectedColumnsFor(cols).findIndex((c) => c.key === "mobile"));
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Invitees");
     XLSX.writeFile(workbook, "EventQRapp_Invitee_Sample_Template.xlsx");

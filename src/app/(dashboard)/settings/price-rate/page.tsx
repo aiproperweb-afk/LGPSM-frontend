@@ -3,7 +3,8 @@
 import PageHeader from "@/components/common/PageHeader";
 import PopupMessage from "@/components/common/PopupMessage";
 import React, { useCallback, useEffect, useState } from "react";
-import PricePerHeadCard from "@/components/settings/PricePerHeadCard";
+import ChannelRatesCard from "@/components/settings/ChannelRatesCard";
+import { RATE_FIELDS, type ChannelRates } from "@/utils/channelRates";
 import GstCard from "@/components/settings/GstCard";
 import PriceHistoryTable from "@/components/settings/PriceHistoryTable";
 import { PriceHistoryRecord } from "@/types/priceRate";
@@ -34,13 +35,12 @@ export default function PriceRateSettingsPage() {
 
   useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
-  const handleSaveRate = async (newRate: number) => {
-    // saving the rate already in force is allowed: it brings events with nothing sent up to it
+  const handleSaveRates = async (rates: ChannelRates) => {
     if (saving) return;
     setSaving(true);
-    const res = await platformSettingsService.updateRate(newRate);
-    if (res.success && res.data) { setPricing(res.data); setError(null); setNotice(`The price per invitee is now ₹${newRate}. It applies to new events and to events with nothing sent yet; events already sent keep their rate.`); }
-    else setError(res.message || "The rate could not be saved, so it is unchanged.");
+    const res = await platformSettingsService.updateRates(rates);
+    if (res.success && res.data) { setPricing(res.data); setError(null); setNotice(`Saved: ${RATE_FIELDS.map((f) => `${f.label} ₹${rates[f.key]}`).join(", ")}. They apply to new events and to events with nothing sent yet; events already sent keep their prices.`); }
+    else setError(res.message || "The prices could not be saved, so they are unchanged.");
     setSaving(false);
   };
 
@@ -61,13 +61,15 @@ export default function PriceRateSettingsPage() {
       {/* Page Content */}
       <div className="px-4 sm:px-6 pt-7 w-full space-y-6 pb-24">
         <p className="text-xs text-[#4B4F52]">
-          A new rate applies to new events and to existing events with nothing sent yet. An event whose invitations have gone out keeps the
-          rate they were sent at. Saving the current rate again brings any event that missed it up to date.
+          New prices apply to new events and to existing events with nothing sent or paid yet; the others keep the prices they started with. A
+          guest who has had one channel and then gets the other pays the difference up to the Email + WhatsApp price. Sending again on a
+          channel already received costs nothing.
         </p>
         <PopupMessage message={error} onClose={() => setError(null)} />
-        <PopupMessage message={notice} type="success" title="Price rate updated" onClose={() => setNotice(null)} />
-        {pricing && <PricePerHeadCard key={pricing.ratePerInvitee ?? "unset"} currentRate={pricing.ratePerInvitee} saving={saving} onSaveRate={handleSaveRate} />}
+        <PopupMessage message={notice} type="success" title="Prices updated" onClose={() => setNotice(null)} />
+        {pricing && <ChannelRatesCard key={JSON.stringify(pricing.channelRates)} title="Prices per guest" rates={pricing.channelRates} saving={saving} onSave={handleSaveRates} />}
         {pricing && <GstCard key={pricing.gstPercent} current={pricing.gstPercent} saving={saving} onSave={handleSaveGst} />}
+        <h2 className="text-sm font-medium text-[#4B4F52]">Changes to the WhatsApp price</h2>
         <PriceHistoryTable history={pricing ? toHistory(pricing.history) : []} />
       </div>
     </div>
