@@ -530,36 +530,6 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
 
 // ── Lumi's flower mark ─────────────────────────────────────────────────────
 @keyframes lumiTurn { to { transform: rotate(360deg); } }
-@keyframes lumiHue { to { filter: hue-rotate(360deg); } }
-@keyframes lumiBreathe {
-  0%, 100% { transform: scale(0.9); }
-  50%      { transform: scale(1); }
-}
-// at work: each petal folds in, twists and opens again, one after another
-@keyframes lumiBloom {
-  0%, 100% { transform: rotate(0deg) scale(0.42); }
-  45%      { transform: rotate(34deg) scale(1.12); }
-  70%      { transform: rotate(12deg) scale(0.86); }
-}
-@keyframes lumiCore {
-  0%, 100% { transform: scale(0.85); opacity: 0.85; }
-  50%      { transform: scale(1.15); opacity: 1; }
-}
-@keyframes lumiSwirl {
-  0%   { transform: rotate(0deg); }
-  50%  { transform: rotate(250deg); }
-  100% { transform: rotate(360deg); }
-}
-
-.lumi-mark { animation: lumiHue 16s linear infinite; }
-.lumi-flower { transform-box: view-box; transform-origin: 50px 50px; animation: lumiTurn 18s linear infinite; }
-.lumi-petal { transform-box: view-box; transform-origin: 50px 50px; animation: lumiBreathe 3s ease-in-out infinite; }
-.lumi-core { transform-box: view-box; transform-origin: 50px 50px; animation: lumiCore 3.6s ease-in-out infinite; }
-.lumi-mark-working { animation-duration: 3.2s; }
-.lumi-mark-working .lumi-core { animation-duration: 1.2s; }
-.lumi-mark-working .lumi-flower { animation: lumiSwirl 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
-.lumi-mark-working .lumi-petal { animation: lumiBloom 1.2s ease-in-out infinite; }
-
 // ── Lumi's words ───────────────────────────────────────────────────────────
 .lumi-type { font-family: var(--font-dm-sans), var(--font-inter), system-ui, sans-serif; }
 .lumi-display { font-family: var(--font-space-grotesk), var(--font-dm-sans), system-ui, sans-serif; letter-spacing: -0.01em; }
@@ -570,7 +540,7 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
 .lumi-word { animation: lumiWordIn 0.45s ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lumi-mark, .lumi-mark .lumi-flower, .lumi-mark .lumi-petal, .lumi-mark .lumi-core, .lumi-word { animation: none; }
+  .lumi-word { animation: none; }
 }
 
 // ── Lumi's welcome screen ──────────────────────────────────────────────────
@@ -627,52 +597,26 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
   .lumi-starter { padding: 8px 10px; }
 }
 
-// ── the light behind Lumi: separate soft pools of colour that drift past each other, and a glow that breathes round the flower
-@keyframes lumiDriftA { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(14%, 8%, 0) scale(1.12); } }
-@keyframes lumiDriftB { 0%, 100% { transform: translate3d(0, 0, 0) scale(1.08); } 50% { transform: translate3d(-12%, 10%, 0) scale(0.94); } }
-@keyframes lumiDriftC { 0%, 100% { transform: translate3d(0, 0, 0) scale(0.96); } 50% { transform: translate3d(7%, -10%, 0) scale(1.1); } }
-@keyframes lumiGlow { 0%, 100% { transform: scale(0.94); opacity: 0.8; } 50% { transform: scale(1.08); opacity: 1; } }
-
-.lumi-aurora {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  // fades out before the edges, so the light never ends in a visible line
-  -webkit-mask-image: radial-gradient(120% 88% at 50% 22%, #000 30%, transparent 76%);
-  mask-image: radial-gradient(120% 88% at 50% 22%, #000 30%, transparent 76%);
-
-  > span { position: absolute; width: min(46cqw, 520px); aspect-ratio: 1; border-radius: 50%; will-change: transform; }
-  > span:nth-child(1) { left: 16%; top: -14%; background: radial-gradient(closest-side, rgba(139, 92, 246, 0.26), rgba(139, 92, 246, 0.10) 55%, transparent); animation: lumiDriftA 17s ease-in-out infinite; }
-  > span:nth-child(2) { right: 14%; top: -10%; background: radial-gradient(closest-side, rgba(56, 139, 255, 0.24), rgba(56, 139, 255, 0.09) 55%, transparent); animation: lumiDriftB 21s ease-in-out infinite; }
-  > span:nth-child(3) { left: 28%; top: 8%; background: radial-gradient(closest-side, rgba(244, 114, 182, 0.20), rgba(244, 114, 182, 0.07) 55%, transparent); animation: lumiDriftC 19s ease-in-out infinite; }
-  > span:nth-child(4) { right: 26%; top: 6%; background: radial-gradient(closest-side, rgba(251, 176, 90, 0.17), rgba(45, 212, 191, 0.08) 55%, transparent); animation: lumiDriftA 23s ease-in-out infinite reverse; }
-}
-@container lumi-welcome (max-width: 600px) {
-  .lumi-aurora > span { width: 92cqw; }
-  .lumi-aurora > span:nth-child(odd) { left: -8%; }
-  .lumi-aurora > span:nth-child(even) { right: -8%; }
-}
-// the large mark on the welcome screen changes colour faster, so the movement through the colours is easy to see
-.lumi-mark.lumi-mark-hero { animation-duration: 9s; }
-.lumi-hero > svg { filter: drop-shadow(0 10px 18px rgba(67, 56, 202, 0.22)); }
+// ── the light behind Lumi: kept close to the flower, a thin ring of colour turning slowly and a soft white bloom under the petals
+@keyframes lumiGlow { 0%, 100% { transform: scale(0.95); opacity: 0.7; } 50% { transform: scale(1.04); opacity: 0.95; } }
+.lumi-hero > svg { filter: drop-shadow(0 6px 10px rgba(67, 56, 202, 0.18)); }
 .lumi-hero-light { position: absolute; border-radius: 50%; pointer-events: none; }
-// two layers of light: a wide ring of colour turning slowly, and a soft white bloom close to the petals
 .lumi-halo {
-  inset: -16%;
+  inset: 0;
   background: conic-gradient(from 0deg, #f472b6, #fb923c, #facc15, #2dd4bf, #3b82f6, #8b5cf6, #f472b6);
-  -webkit-mask-image: radial-gradient(closest-side, transparent 18%, #000 52%, transparent);
-  mask-image: radial-gradient(closest-side, transparent 18%, #000 52%, transparent);
-  filter: blur(18px);
-  opacity: 0.42;
-  animation: lumiTurn 12s linear infinite;
+  -webkit-mask-image: radial-gradient(closest-side, transparent 35%, #000 66%, transparent);
+  mask-image: radial-gradient(closest-side, transparent 35%, #000 66%, transparent);
+  filter: blur(9px);
+  opacity: 0.26;
+  animation: lumiTurn 14s linear infinite;
 }
 .lumi-bloom {
-  inset: 6%;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(196, 181, 253, 0.35) 60%, transparent);
+  inset: 10%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(196, 181, 253, 0.3) 62%, transparent);
   animation: lumiGlow 4.5s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .lumi-aurora > span, .lumi-halo, .lumi-bloom, .lumi-mark.lumi-mark-hero { animation: none; }
+  .lumi-halo, .lumi-bloom { animation: none; }
 }
 
 // A hidden label (sr-only is absolutely placed) inside a scrolling box that is not positioned escapes its clipping and stretches the

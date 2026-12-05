@@ -1,63 +1,126 @@
 "use client";
 
-import React, { useId } from "react";
+import React, { useEffect, useRef } from "react";
+import { createFlower, petalPaths, PETALS, stepFlower, twinkle, type FlowerState } from "./lumiMotion";
 
-// six jewel tones going round the spectrum, each as (light at the tip, deep at the heart); at work a brighter "aurora" set, so the
-// two states are told apart by colour as well as by movement
-const RESTING = [["#FF9BB3", "#E11D63"], ["#FFC58A", "#F2600C"], ["#FFE27A", "#E59500"], ["#7FF0D6", "#059B8A"], ["#93C5FF", "#2155E8"], ["#C9AEFF", "#6D28D9"]];
-const WORKING = [["#8FF6FF", "#0097D6"], ["#B9A6FF", "#5B21E6"], ["#FF9BEA", "#D1109F"], ["#FFB0A6", "#E8304B"], ["#FFE59A", "#F08A00"], ["#98F7C4", "#00A96B"]];
-const PETAL = "M50 51 C34 47 22.5 33.4 25 21 C27.5 8.6 40 3.2 50 2.5 C60 3.2 72.5 8.6 75 21 C77.5 33.4 66 47 50 51 Z";
+// six petal colours going round the spectrum, each as (lit side, shaded side, outline); at work a brighter "aurora" set, so the two
+// states are told apart by colour as well as by movement
+const RESTING = [["#FF8FB4", "#E83E7C", "#8E1546"], ["#FFB470", "#F57A1F", "#8F3A08"], ["#FFDC5C", "#F2AA0C", "#8A5A00"], ["#6EE7CF", "#12AE98", "#05574C"], ["#7DB6FF", "#3A72EE", "#16338C"], ["#B99BFF", "#7F45E6", "#3B1684"]];
+const WORKING = [["#7EEFFF", "#12A8E0", "#04547A"], ["#AE98FF", "#6A35F0", "#2D0F8A"], ["#FF8FE8", "#DE22AE", "#7A0A5E"], ["#FF9E92", "#F0405A", "#8A1026"], ["#FFE27A", "#F79A0A", "#8A4A00"], ["#85F2B8", "#0CBB78", "#045C3A"]];
+const OUTER = { length: 47, width: 17 };
+const INNER = { length: 27, width: 11 };
+const SPARKLES = [{ x: 88, y: 16, r: 8, every: 2.6, at: 0 }, { x: 9, y: 30, r: 5.5, every: 3.4, at: 1.1 }, { x: 82, y: 84, r: 6, every: 3, at: 1.9 }];
+
+// every mark on the page is driven by one animation loop, which only runs while there is something on screen to move
+const moving = new Set<(now: number) => void>();
+let frame = 0;
+const loop = (now: number) => {
+  moving.forEach((draw) => draw(now));
+  frame = moving.size ? requestAnimationFrame(loop) : 0;
+};
+function animate(draw: (now: number) => void): () => void {
+  moving.add(draw);
+  if (!frame) frame = requestAnimationFrame(loop);
+  return () => { moving.delete(draw); };
+}
+
+// where each part is for a given moment: the same figures draw the first picture and every frame after it
+function pose(f: FlowerState, i: number, inner: boolean) {
+  const p = f.petals[i];
+  const size = inner ? INNER : OUTER;
+  // the inner ring sits between the outer petals and swings the other way, a little behind
+  const turn = inner ? i * (360 / PETALS) + 30 - f.angle * 0.45 - p.sway.x * 0.8 : i * (360 / PETALS) + f.angle + p.sway.x;
+  const stretch = inner ? 2 - p.stretch.x : p.stretch.x;
+  return { transform: `rotate(${Math.round(turn * 100) / 100} 50 50)`, ...petalPaths(size.length * stretch, size.width, inner ? p.bend.x * 0.6 : p.bend.x) };
+}
+
+const STILL = createFlower();
 
 /**
- * Lumi's mark: a glass flower. Six see-through petals with a lit tip, a fine bright edge and a deeper heart overlap round a glowing
- * centre, with a smaller ring of petals inside. The flower turns and its colours keep flowing. While Lumi is working the petals open
- * and close one after another and the flower swirls. The movement stops for people who ask for less motion.
+ * Lumi's mark: an anime flower. Pointed petals with flat two-tone shading, an ink outline and a streak of light turn round a bright
+ * heart, with twinkles beside the larger one. The petals move on springs, so they lag, overshoot and flick at the tips. While Lumi is
+ * working they spin and beat one after another. The large mark draws at the screen's rate, small ones at 30 frames a second, nothing is
+ * drawn while off screen, and it stays still for people who ask for less motion.
  */
 export default function LumiMark({ size = 28, working = false, className = "" }: { size?: number; working?: boolean; className?: string }) {
-  const id = `lumi${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const colors = working ? WORKING : RESTING;
-  // the fine detail only shows, and is only worth drawing, on the larger marks
+  const svg = useRef<SVGSVGElement>(null);
+  const flower = useRef<FlowerState | null>(null);
+  const busy = useRef(working);
+  useEffect(() => { busy.current = working; }, [working]);
   const detailed = size >= 44;
-  const delay = (i: number) => ({ animationDelay: `${-i * (working ? 0.2 : 0.5)}s` });
+
+  useEffect(() => {
+    const root = svg.current;
+    if (!root || typeof requestAnimationFrame !== "function" || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const f = (flower.current ??= createFlower());
+    const petals = Array.from(root.querySelectorAll<SVGGElement>("[data-petal]"), (g) => ({
+      g,
+      i: Number(g.dataset.petal),
+      inner: g.dataset.ring === "inner",
+      paths: Array.from(g.querySelectorAll("path")),
+    }));
+    const sparkles = Array.from(root.querySelectorAll<SVGPathElement>("[data-sparkle]"));
+    const heart = root.querySelector<SVGGElement>("[data-heart]");
+    const gap = size >= 90 ? 0 : 1000 / 30 - 4;
+    let last = 0;
+    const draw = (now: number) => {
+      if (last && now - last < gap) return;
+      stepFlower(f, last ? (now - last) / 1000 : 0, busy.current);
+      last = now;
+      for (const { g, i, inner, paths } of petals) {
+        const at = pose(f, i, inner);
+        g.setAttribute("transform", at.transform);
+        paths[0].setAttribute("d", at.body);
+        paths[1].setAttribute("d", at.shade);
+        paths[2].setAttribute("d", at.body);
+        paths[3]?.setAttribute("d", at.shine);
+      }
+      const beat = 1 + 0.12 * Math.sin(f.t * (busy.current ? 9 : 2.4));
+      heart?.setAttribute("transform", `translate(50 50) rotate(${Math.round(f.angle * -1.5)}) scale(${beat.toFixed(3)}) translate(-50 -50)`);
+      sparkles.forEach((path, k) => {
+        const s = SPARKLES[k];
+        // a twinkle flashes up quickly, spins a little and is gone until its next turn
+        const life = ((f.t + s.at) % s.every) / 0.9;
+        const grow = life < 1 ? Math.sin(Math.PI * life) : 0;
+        path.setAttribute("transform", `translate(${s.x} ${s.y}) rotate(${Math.round(life * 60)}) scale(${grow.toFixed(3)}) translate(${-s.x} ${-s.y})`);
+      });
+    };
+    let stop: (() => void) | null = null;
+    const run = (on: boolean) => {
+      if (on && !stop) { last = 0; stop = animate(draw); }
+      else if (!on && stop) { stop(); stop = null; }
+    };
+    if (typeof IntersectionObserver !== "function") { run(true); return () => run(false); }
+    const seen = new IntersectionObserver((entries) => run(entries[entries.length - 1].isIntersecting));
+    seen.observe(root);
+    return () => { seen.disconnect(); run(false); };
+  }, [size]);
+
+  const colors = working ? WORKING : RESTING;
+  const ink = detailed ? 1.1 : 2;
+  const ring = (inner: boolean) =>
+    colors.map((_, i) => {
+      const [light, shade, line] = colors[inner ? (i + 1) % PETALS : i];
+      const at = pose(STILL, i, inner);
+      return (
+        <g key={`${inner}-${i}`} data-petal={i} data-ring={inner ? "inner" : "outer"} transform={at.transform}>
+          <path d={at.body} fill={light} />
+          <path d={at.shade} fill={shade} />
+          <path d={at.body} fill="none" stroke={line} strokeWidth={ink} strokeLinejoin="round" />
+          {size >= 24 && <path d={at.shine} fill="none" stroke="#fff" strokeWidth={inner ? 1.4 : 2.2} strokeLinecap="round" />}
+        </g>
+      );
+    });
+
   return (
-    <svg aria-hidden width={size} height={size} viewBox="0 0 100 100" className={`lumi-mark shrink-0 select-none overflow-visible ${working ? "lumi-mark-working" : ""} ${className}`}>
-      <defs>
-        {colors.map(([light, deep], i) => (
-          <radialGradient key={i} id={`${id}-${i}`} gradientUnits="userSpaceOnUse" cx="50" cy="50" r="50">
-            <stop offset="0" stopColor={deep} />
-            <stop offset="0.52" stopColor={deep} stopOpacity="0.86" />
-            <stop offset="1" stopColor={light} stopOpacity="0.92" />
-          </radialGradient>
-        ))}
-        <linearGradient id={`${id}-gloss`} gradientUnits="userSpaceOnUse" x1="34" y1="6" x2="56" y2="40">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.85" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-        <radialGradient id={`${id}-core`}>
-          <stop offset="0" stopColor="#fff" />
-          <stop offset="0.35" stopColor="#FFF6DC" stopOpacity="0.95" />
-          <stop offset="1" stopColor="#FFF6DC" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <g className="lumi-flower">
-        {colors.map((_, i) => (
-          <g key={i} transform={`rotate(${i * 60} 50 50)`}>
-            <g className="lumi-petal" style={delay(i)}>
-              <path d={PETAL} fill={`url(#${id}-${i})`} fillOpacity="0.74" stroke="#fff" strokeOpacity="0.7" strokeWidth={detailed ? 0.5 : 0} />
-              {detailed && <path d={PETAL} fill={`url(#${id}-gloss)`} fillOpacity="0.55" transform="translate(50 24) scale(0.74) translate(-52 -26)" />}
-            </g>
-          </g>
-        ))}
-        {colors.map((_, i) => (
-          <g key={i} transform={`rotate(${i * 60 + 30} 50 50) translate(50 50) scale(0.56) translate(-50 -50)`}>
-            <g className="lumi-petal" style={delay(i + 3)}>
-              <path d={PETAL} fill={`url(#${id}-${(i + 1) % colors.length})`} fillOpacity="0.62" stroke="#fff" strokeOpacity="0.85" strokeWidth={detailed ? 0.9 : 0} />
-            </g>
-          </g>
-        ))}
+    <svg ref={svg} aria-hidden width={size} height={size} viewBox="0 0 100 100" className={`lumi-mark shrink-0 select-none overflow-visible ${className}`}>
+      {ring(false)}
+      {ring(true)}
+      <g data-heart="">
+        <circle cx="50" cy="50" r="9" fill="#FFF3C4" stroke="#B45309" strokeWidth={ink * 0.8} />
+        <path d={twinkle(50, 50, 11)} fill="#fff" />
       </g>
-      <circle cx="50" cy="50" r="15" fill={`url(#${id}-core)`} className="lumi-core" />
-      <circle cx="50" cy="50" r="3.6" fill="#fff" />
+      {detailed && SPARKLES.map((s) => <path key={s.x} data-sparkle="" d={twinkle(s.x, s.y, s.r)} fill="#FFD54A" stroke="#fff" strokeWidth={0.8} />)}
     </svg>
   );
 }

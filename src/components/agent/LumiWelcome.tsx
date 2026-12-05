@@ -18,8 +18,6 @@ export default function LumiWelcome({ composer, onPick, error, working = false }
   return (
     // sized from the room it is given (see .lumi-welcome); it scrolls only on a screen too small for even the essentials
     <div className="lumi-welcome relative isolate h-full w-full overflow-hidden">
-      {/* soft colour drifting behind the heading */}
-      <div aria-hidden className="lumi-aurora pointer-events-none -z-10"><span /><span /><span /><span /></div>
       <div className="h-full overflow-y-auto overflow-x-hidden">
       <div className="lumi-stage mx-auto flex min-h-full w-full max-w-4xl flex-col items-center justify-center text-center">
         <div className="lumi-hero relative flex shrink-0 items-center justify-center">
