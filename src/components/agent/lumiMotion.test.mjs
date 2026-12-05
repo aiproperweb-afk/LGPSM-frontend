@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BLOW, createFlower, GUST, leafPaths, MOTES, moteAt, stepFlower, streakAt, STREAKS, windAt } from "./lumiMotion.ts";
+import { BLOW, createFlower, LAYERS, GUST, leafPaths, MOTES, moteAt, stepFlower, streakAt, STREAKS, windAt } from "./lumiMotion.ts";
 
 const run = (f, seconds, working, fps = 60) => { for (let i = 0; i < seconds * fps; i++) stepFlower(f, 1 / fps, working); return f; };
 
@@ -38,20 +38,21 @@ test("a leaf stands on its stalk from the middle, with one tip, even on both sid
   assert.notEqual(leafPaths(40, 16, 6).body, body);
 });
 
-test("a gust passes every few seconds, with calm between", () => {
-  assert.ok(GUST >= 3 && GUST <= 4);
+test("a gust passes every 5 seconds, rising quickly and dying away slowly, with calm between", () => {
+  assert.equal(GUST, 5);
   assert.equal(windAt(0).strength, 0);
-  assert.ok(windAt(0.8 + BLOW / 2).strength > 0.99);
+  assert.ok(windAt(0.8 + BLOW * 0.3).strength > 0.8);
+  assert.ok(windAt(0.8 + BLOW * 0.15).strength > windAt(0.8 + BLOW * 0.85).strength);
   assert.equal(windAt(0.8 + BLOW + 0.2).strength, 0);
-  assert.ok(windAt(0.8 + GUST + BLOW / 2).strength > 0.99);
+  assert.ok(windAt(0.8 + GUST + BLOW * 0.3).strength > 0.8);
 });
 
 test("a gust carries the whorl downwind, swings the top and bottom leaves round that way, and lets them come back", () => {
   const calm = run(createFlower(), 0.7, false);
-  const blown = run(createFlower(), 1.7, false);
+  const blown = run(createFlower(), 1.9, false);
   assert.ok(blown.drift.x > 2 && Math.abs(calm.drift.x) < 0.1);
   assert.ok(blown.petals[0].sway.x > 7, `top leaf ${blown.petals[0].sway.x}`);
-  assert.ok(Math.abs(run(createFlower(), 4.1, false).drift.x) < 0.6);
+  assert.ok(Math.abs(run(createFlower(), 5.5, false).drift.x) < 0.6);
 });
 
 test("wind lines and dust show only while it blows and travel left to right", () => {
@@ -62,5 +63,6 @@ test("wind lines and dust show only while it blows and travel left to right", ()
     assert.ok(moteAt(0.7, i).x > moteAt(0.35, i).x);
   }
   assert.ok(streakAt(0.5, 1).opacity > 0.3);
-  assert.ok(streakAt(0.6, 1).offset < streakAt(0.4, 1).offset);
+  assert.ok(streakAt(0.6, 1).head > streakAt(0.4, 1).head);
+  assert.ok(LAYERS[0][0] > LAYERS[2][0] && LAYERS[0][1] < LAYERS[2][1]);
 });

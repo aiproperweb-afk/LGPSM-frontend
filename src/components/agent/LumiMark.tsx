@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import { createFlower, leafPaths, MOTES, moteAt, PETALS, stepFlower, streakAt, STREAKS, windAt, type FlowerState } from "./lumiMotion";
+import { createFlower, LAYERS, leafPaths, MOTES, moteAt, PETALS, stepFlower, streakAt, STREAKS, windAt, type FlowerState } from "./lumiMotion";
 
 // one autumn colour for the whole mark, as [lit half, shaded half, veins and outline]; at work it glows a shade brighter
 const RESTING = ["#F4602F", "#D2411A", "#7C1F06"];
@@ -30,11 +30,13 @@ function pose(f: FlowerState, i: number) {
 }
 
 const STILL = createFlower();
-const speck = (i: number) => (i % 3 === 0 ? "M-3.8 0 L0 -2 L3.8 0 L0 2 Z" : "M-2.2 0 L0 -1.3 L2.2 0 L0 1.3 Z");
+// the wind is the colour of air against a white page, and the dust it lifts a soft sandy brown
+const AIR = "#8FA9C4";
+const DUST = "#B98A63";
 
 /**
  * Lumi's mark, drawn anime fashion: a whorl of five autumn maple leaves in one colour, each with hard two-tone shading, an ink outline
- * and a white shine, turning on their stalks round a small heart. The leaves move on springs, so they lag, overshoot and flick at the tips. Every few
+ * and a white shine, turning on their stalks round a small heart. The leaves move on springs, so they lag, overshoot and flick at the tips. Every five
  * seconds a gust crosses from the left with its wind lines and dust (larger marks only), pushing the leaves downwind. While Lumi is
  * working they spin and beat one after another. The large mark draws at the screen's rate, small ones at 30 frames a second, nothing is
  * drawn while off screen, and it stays still for people who ask for less motion.
@@ -57,7 +59,7 @@ export default function LumiMark({ size = 28, working = false, className = "" }:
     }));
     const heart = root.querySelector<SVGGElement>("[data-heart]");
     const streaks = Array.from(root.querySelectorAll<SVGPathElement>("[data-streak]"));
-    const motes = Array.from(root.querySelectorAll<SVGPathElement>("[data-mote]"));
+    const motes = Array.from(root.querySelectorAll<SVGCircleElement>("[data-mote]"));
     const whorl = root.querySelector<SVGGElement>("[data-whorl]");
     const gap = size >= 90 ? 0 : 1000 / 30 - 4;
     let last = 0;
@@ -76,14 +78,15 @@ export default function LumiMark({ size = 28, working = false, className = "" }:
       }
       whorl?.setAttribute("transform", `translate(${f.drift.x.toFixed(2)} 0)`);
       const { p } = windAt(f.t);
-      streaks.forEach((line, i) => {
-        const at = streakAt(p, i);
-        line.setAttribute("stroke-dashoffset", String(at.offset));
-        line.setAttribute("opacity", String(at.opacity));
+      streaks.forEach((stroke) => {
+        const at = streakAt(p, Number(stroke.dataset.streak));
+        const [length, , strength] = LAYERS[Number(stroke.dataset.layer)];
+        stroke.setAttribute("stroke-dashoffset", String(length - at.head));
+        stroke.setAttribute("opacity", (at.opacity * strength).toFixed(3));
       });
       motes.forEach((mote, i) => {
         const at = moteAt(p, i);
-        mote.setAttribute("transform", `translate(${at.x} ${at.y}) rotate(${at.turn})`);
+        mote.setAttribute("transform", `translate(${at.x} ${at.y}) rotate(${at.turn}) scale(${at.smear} 1)`);
         mote.setAttribute("opacity", String(at.opacity));
       });
       const beat = 1 + 0.12 * Math.sin(f.t * (busy.current ? 9 : 2.4));
@@ -123,12 +126,14 @@ export default function LumiMark({ size = 28, working = false, className = "" }:
         </g>
       </g>
       {detailed && (
-        <g fill={light} stroke={light}>
-          {STREAKS.map((d) => (
-            <path key={d} data-streak="" d={d} pathLength={100} fill="none" strokeWidth={1.6} strokeLinecap="round" strokeDasharray="34 200" opacity={0} />
-          ))}
+        <g>
+          {STREAKS.map((d, i) =>
+            LAYERS.map(([length, width], layer) => (
+              <path key={`${d}${layer}`} data-streak={i} data-layer={layer} d={d} pathLength={100} fill="none" stroke={AIR} strokeWidth={width} strokeLinecap="round" strokeDasharray={`${length} 300`} opacity={0} />
+            )),
+          )}
           {Array.from({ length: MOTES }, (_, i) => (
-            <path key={i} data-mote="" d={speck(i)} stroke="none" opacity={0} />
+            <circle key={i} data-mote="" r={moteAt(0, i).size} fill={DUST} opacity={0} />
           ))}
         </g>
       )}

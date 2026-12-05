@@ -20,14 +20,20 @@ function pull(s: Spring, target: number, stiffness: number, damping: number, dt:
 
 const clamp = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n));
 /** A gust blows from left to right every GUST seconds and takes BLOW seconds to pass; the first one comes soon after the mark appears. */
-export const GUST = 3.5;
-export const BLOW = 1.5;
+export const GUST = 5;
+export const BLOW = 2.4;
 const FIRST = 0.8;
+const ease = (x: number) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 
-/** How far through the passing gust a moment is (0 to 1) and how hard it blows then. Between gusts there is none. */
+/**
+ * How far through the passing gust a moment is (0 to 1) and how hard it blows then. As real wind does, it picks up quickly, flutters
+ * while it blows and dies away slowly. Between gusts there is none.
+ */
 export function windAt(t: number): { p: number; strength: number } {
   const p = t < FIRST ? 1 : ((t - FIRST) % GUST) / BLOW;
-  return p < 1 ? { p, strength: Math.sin(Math.PI * p) ** 0.8 } : { p: 1, strength: 0 };
+  if (p >= 1) return { p: 1, strength: 0 };
+  const swell = ease(p / 0.25) * (1 - ease((p - 0.35) / 0.65));
+  return { p, strength: swell * (1 + 0.16 * Math.sin(p * 23) + 0.08 * Math.sin(p * 41)) };
 }
 
 function tick(f: FlowerState, dt: number, working: boolean) {
@@ -66,26 +72,46 @@ export function stepFlower(f: FlowerState, seconds: number, working: boolean): F
 const n = (value: number) => Math.round(value * 100) / 100;
 const part = (p: number, from: number, span: number) => Math.max(0, Math.min(1, (p - from) / span));
 
-/** The anime wind lines, drawn across the mark from left to right, the first and last ending in a curl. */
+/** The wind: long, gently waving currents crossing the mark from left to right. */
 export const STREAKS = [
-  "M-12 24 C14 12 40 34 68 20 C80 14 92 14 90 23 C89 29 81 27 82 22",
-  "M-14 58 C18 48 52 68 114 50",
-  "M-8 84 C22 94 48 74 76 84 C90 89 100 84 97 77 C94 72 87 76 90 80",
+  "M-16 22 C6 14 24 30 50 23 C74 17 92 8 116 14",
+  "M-16 45 C10 51 30 38 56 44 C80 50 96 46 116 38",
+  "M-16 66 C8 58 32 76 58 68 C82 61 98 66 116 60",
+  "M-16 86 C12 94 36 80 62 85 C84 89 100 80 116 76",
 ];
+/** Each current is drawn as a comet: a long faint tail under shorter, stronger strokes at its head, as [length of 100, width, opacity]. */
+export const LAYERS: [number, number, number][] = [[44, 0.6, 0.45], [24, 1.1, 0.55], [9, 1.7, 0.75]];
 
-/** How much of wind line `i` shows at point `p` of a gust: a short stroke running along it (the line's length counts as 100). */
-export function streakAt(p: number, i: number): { offset: number; opacity: number } {
-  const q = part(p, i * 0.12, 0.7);
-  return { offset: n(34 - 134 * q), opacity: n(Math.sin(Math.PI * q) * 0.75) };
+/** Where the head of current `i` has reached (the line counts as 100 long) at point `p` of a gust, and how much of it shows. */
+export function streakAt(p: number, i: number): { head: number; opacity: number } {
+  const q = part(p, [0.1, 0, 0.2, 0.06][i % 4], 0.72);
+  return { head: n(144 * q ** 0.9), opacity: n(Math.sin(Math.PI * q)) };
 }
 
-export const MOTES = 9;
+export const MOTES = 18;
+// the path of a speck: carried along, stirred by small eddies and lifted a little
+const drifting = (q: number, i: number) => ({
+  x: -16 + 132 * q ** (0.75 + (i % 5) * 0.12),
+  y: 8 + ((i * 37) % 86) + (3 + (i % 3) * 2) * Math.sin(q * 8 + i * 2.3) + 2 * Math.sin(q * 19 + i * 5) - 10 * q * q,
+});
 
-/** Where speck of dust `i` is at point `p` of a gust: it tumbles across, rising and falling, and fades in and out. */
-export function moteAt(p: number, i: number): { x: number; y: number; turn: number; opacity: number } {
-  const q = part(p, ((i * 7) % MOTES) * 0.035, 0.68);
-  const y = 10 + ((i * 37) % 83) + 7 * Math.sin(q * 7 + i * 2) - 8 * q;
-  return { x: n(-14 + 128 * q ** (0.8 + (i % 3) * 0.2)), y: n(y), turn: n(q * 540 + i * 40), opacity: n(Math.sin(Math.PI * q)) };
+/**
+ * Speck of dust `i` at point `p` of a gust: its place, its size, the way it is heading and how far its movement smears it into a
+ * streak, and how much it shows.
+ */
+export function moteAt(p: number, i: number): { x: number; y: number; size: number; turn: number; smear: number; opacity: number } {
+  const q = part(p, ((i * 11) % MOTES) * 0.017, 0.68);
+  const at = drifting(q, i);
+  const next = drifting(Math.min(1, q + 0.03), i);
+  const [dx, dy] = [next.x - at.x, next.y - at.y];
+  return {
+    x: n(at.x),
+    y: n(at.y),
+    size: 0.5 + ((i * 5) % 7) * 0.16,
+    turn: n((Math.atan2(dy, dx || 0.001) * 180) / Math.PI),
+    smear: n(1 + Math.min(2.4, Math.hypot(dx, dy) * 0.45)),
+    opacity: n(Math.sin(Math.PI * q) * (0.45 + (i % 4) * 0.14)),
+  };
 }
 
 // one side of a maple leaf, from where it leaves the stalk to its tip, as [how far out, how far along]
