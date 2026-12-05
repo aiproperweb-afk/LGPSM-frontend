@@ -2,33 +2,27 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import PageHeader from "@/components/common/PageHeader";
 import { agentService, STOPPED, type AgentQuestion, type AgentReply, type AgentThreadSummary } from "@/services/agentService";
 import ChatHistory from "@/components/agent/ChatHistory";
 import AttachmentPanel, { cardUseWords, putCardOn, type HeldCard } from "@/components/agent/AttachmentPanel";
-import { answersFor, attachmentKind, bubbleText, cleanHistoryAssistantText, creatingEvent, eventPath, executingSubtextsFor, finished, heldCardNext, isDecision, STOPPED_WAITING, panelFor, readyToSend, stepMark, stepWords, threadKey } from "@/utils/agentChat";
+import { answersFor, chosenWith, attachmentKind, bubbleText, cleanHistoryAssistantText, creatingEvent, eventPath, executingSubtextsFor, finished, heldCardNext, isDecision, STOPPED_WAITING, panelFor, threadKey } from "@/utils/agentChat";
 import { useAuth } from "@/context/AuthContext";
 import { useLiveVoiceInput } from "@/hooks/useLiveVoiceInput";
 import { useVoicePlayback } from "@/hooks/useVoicePlayback";
 import AssistantMessageText from "@/components/agent/AssistantMessageText";
+import LumiMark from "@/components/agent/LumiMark";
+import LumiWelcome from "@/components/agent/LumiWelcome";
+import { DecisionCard, QuestionsCard, StepsCard } from "@/components/agent/LumiForms";
+import RevealingReply, { type VoiceStage } from "@/components/agent/RevealingReply";
 
 type ThoughtTrace = { seconds: number; steps: string[] };
-type Bubble = { role: "user" | "assistant"; text: string; thought?: ThoughtTrace };
+/** `fresh` marks a reply that has just arrived and is still to be written out; `spoken` one that is read aloud as it is written */
+type Bubble = { role: "user" | "assistant"; text: string; thought?: ThoughtTrace; fresh?: number; spoken?: boolean };
 type InteractionMode = "text-to-text" | "text-to-voice" | "voice-to-voice";
 const heldKey = (userId: string) => `${threadKey(userId)}:card`;
 const modeKey = (userId: string) => `${threadKey(userId)}:mode`;
 
-// Starting points shown on an empty conversation; picking one fills the box so it can be changed before sending
-const EXAMPLES = [
-  { title: "Conference", message: "A conference called Soil Summit in Pune on 2 March 2031, 10am to 5pm, hosted by Soil Trust, contact 9876543210" },
-  { title: "Wedding reception", message: "I want to create a wedding reception" },
-  { title: "Workshop with sessions", message: "Plan a one day workshop with two sessions" },
-];
-
-const optionClass = (on: boolean) =>
-  `px-4 py-2.5 rounded-lg border text-sm text-left cursor-pointer transition-colors ${on ? "border-brand-primary bg-[#E5ECFF] text-brand-primary font-semibold" : "border-[#E0E0E0] bg-white text-[#15191C] hover:bg-gray-50"}`;
-const inputClass = "w-full h-[44px] px-3.5 text-sm bg-[#FAFAFA] border border-[#E0E0E0] rounded-md focus:outline-none focus:border-black";
 const primary = "px-5 py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white text-sm font-semibold rounded-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed";
 
 const bubblesOf = (reply: AgentReply): Bubble[] =>
@@ -39,7 +33,7 @@ const bubblesOf = (reply: AgentReply): Bubble[] =>
       text: m.role === "assistant" ? cleanHistoryAssistantText(m.content) : m.content,
     }));
 
-/** Codex / Claude Code-style live task progress feed with silver shimmer while active. */
+/** Codex / Claude Code-style live task progress feed with one silver shimmer, on its title. */
 function ExecutingStatus({ label, subtexts }: { label: string; subtexts: string[] }) {
   const [idx, setIdx] = useState(0);
   const [elapsed, setElapsed] = useState(0);
@@ -51,13 +45,9 @@ function ExecutingStatus({ label, subtexts }: { label: string; subtexts: string[
   }, [subtexts]);
   return (
     <div role="status" className="flex items-start gap-4 animate-fade-in">
-      <div className="relative shrink-0">
-        <AssistantMark />
-        <span aria-hidden className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-brand-primary ring-2 ring-white animate-ping" />
-      </div>
+      <LumiMark working />
       <div className="min-w-0 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3 space-y-2 shadow-2xs">
         <div className="flex items-center gap-2">
-          <span aria-hidden className="size-3.5 rounded-full border-2 border-[#6B7280] border-t-transparent animate-spin shrink-0" />
           <p className="text-sm font-medium lumi-thinking-shimmer">
             {label}{elapsed > 0 ? ` (${elapsed}s)` : ""}
           </p>
@@ -68,7 +58,7 @@ function ExecutingStatus({ label, subtexts }: { label: string; subtexts: string[
             return (
               <li key={step} className="flex items-center gap-2 text-xs font-normal text-[#6B7280] transition-opacity duration-300">
                 <span aria-hidden className="w-3 text-center text-[#6B7280]">{done ? "✓" : "›"}</span>
-                <span className={done ? "text-[#6B7280]" : "lumi-step-shimmer"}>{step}</span>
+                <span className={done ? "italic text-[#6B7280]" : "italic text-[#374151]"}>{step}</span>
               </li>
             );
           })}
@@ -105,11 +95,6 @@ function ThoughtSummary({ thought }: { thought: ThoughtTrace }) {
   );
 }
 
-/** The EventQRapp assistant's own mark */
-function AssistantMark({ size = 28 }: { size?: number }) {
-  return <Image src="/images/branding/assistant-mark.svg?v=4" alt="" aria-hidden width={size} height={size} unoptimized className="shrink-0 select-none" />;
-}
-
 /** Wispr Flow-style vertical audio waveform icon for live voice transcription. */
 function WhisperFlowIcon({ active }: { active: boolean }) {
   const heights = active ? [8, 16, 20, 14, 9] : [6, 12, 16, 12, 6];
@@ -136,36 +121,6 @@ function WhisperFlowIcon({ active }: { active: boolean }) {
   );
 }
 
-const inputTypeOf = (q: AgentQuestion) => ({ date: "date", time: "time", number: "number", phone: "tel", text: "text", choice: "text" }[q.type]);
-
-/** One question: options to pick, and a box (or a date or time picker) to answer in when something else may be given */
-function QuestionField({ q, value, onChange, disabled }: { q: AgentQuestion; value: string; onChange: (v: string) => void; disabled: boolean }) {
-  const picked = q.options.some((o) => o.value === value);
-  return (
-    <fieldset className="space-y-2" disabled={disabled}>
-      <legend className="text-sm font-medium text-[#15191C]">{q.text}{q.required && <span className="text-red-500"> *</span>}</legend>
-      {q.options.length > 0 && (
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={q.header}>
-          {q.options.map((o) => (
-            <button key={o.value} type="button" role="radio" aria-checked={value === o.value} onClick={() => onChange(o.value)} className={optionClass(value === o.value)}>{o.label}</button>
-          ))}
-        </div>
-      )}
-      {(q.allow_custom || q.options.length === 0) && (
-        <input
-          aria-label={`${q.header}: type your own answer`}
-          type={inputTypeOf(q)}
-          inputMode={q.type === "number" ? "numeric" : q.type === "phone" ? "tel" : undefined}
-          value={picked ? "" : value}
-          placeholder={q.options.length ? "Or type your own" : q.type === "phone" ? "10-digit number" : "Type your answer"}
-          onChange={(e) => onChange(e.target.value)}
-          className={inputClass}
-        />
-      )}
-    </fieldset>
-  );
-}
-
 export default function EventAssistant({ embedded = false, onClose }: { embedded?: boolean; onClose?: () => void } = {}) {
   const { user } = useAuth();
   const userId = user?._id || "";
@@ -182,12 +137,20 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
   const [mode, setMode] = useState<InteractionMode>("text-to-text");
   const modeRef = useRef<InteractionMode>("text-to-text");
   const handleError = useCallback((msg: string) => setError(msg), []);
-  const { loadingKey: ttsLoadingKey, speakingKey: ttsSpeakingKey, speak, stop: stopSpeech, unlock: unlockAudio } = useVoicePlayback({ onError: handleError });
+  const { position: voicePosition, loadingKey: ttsLoadingKey, speakingKey: ttsSpeakingKey, speak, stop: stopSpeech, unlock: unlockAudio } = useVoicePlayback({ onError: handleError });
   const [threads, setThreads] = useState<AgentThreadSummary[] | null>(null);
   const [historyFailed, setHistoryFailed] = useState(false);
   // on a narrow screen the history is opened over the chat
   const [historyOpen, setHistoryOpen] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
+  // the reply being written out right now (the number it was given), and the next number to give
+  const [writing, setWriting] = useState<number | null>(null);
+  const writtenRef = useRef(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // follows the words as they appear, unless the person has scrolled up to read something else
+  const follow = useCallback(() => {
+    const box = scrollRef.current;
+    if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 160) box.scrollTop = box.scrollHeight;
+  }, []);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [attached, setAttached] = useState<{ file: File; kind: "guests" | "image" } | null>(null);
   // a card chosen for the event this chat has not created yet
@@ -248,7 +211,11 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
   }, []);
   // read on arrival, and again after each reply (a new chat appears, the one just used moves to the top)
   useEffect(() => { if (userId) queueMicrotask(() => { void loadHistory(); }); }, [userId, reply, loadHistory]);
-  useEffect(() => { if (bubbles.length) endRef.current?.scrollIntoView({ block: "end" }); }, [bubbles, reply, busy]);
+  // only the chat's own box is moved: scrollIntoView also scrolled the page around it
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (bubbles.length && box) box.scrollTop = box.scrollHeight;
+  }, [bubbles, reply, busy]);
 
   const take = (res: Awaited<ReturnType<typeof agentService.start>>, said: string) => {
     if (!res.ok) { setError(res.message); return false; }
@@ -259,10 +226,13 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     const replyText = bubbleText(res.reply);
     const thought = lastThoughtRef.current ?? undefined;
     lastThoughtRef.current = null;
-    setBubbles((b) => [...b, { role: "user", text: said }, { role: "assistant", text: replyText, thought }]);
+    const fresh = ++writtenRef.current;
+    const spoken = (modeRef.current === "text-to-voice" || modeRef.current === "voice-to-voice") && !!replyText;
+    setWriting(replyText ? fresh : null);
+    setBubbles((b) => [...b, { role: "user", text: said }, { role: "assistant", text: replyText, thought, fresh, spoken }]);
     remember(finished(res.reply) ? null : res.reply.thread_id);
     if (heldCard) void settleCard(res.reply, heldCard);
-    if ((modeRef.current === "text-to-voice" || modeRef.current === "voice-to-voice") && replyText) {
+    if (spoken) {
       void speak("auto", replyText).then((completed) => {
         if (completed && modeRef.current === "voice-to-voice" && !inFlightRef.current && !attached) {
           baseTextRef.current = "";
@@ -316,6 +286,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     setRestoring(false);
     if (!res.ok) { setError(res.message); return; }
     setReply(res.reply);
+    setWriting(null);
     setBubbles(bubblesOf(res.reply));
     setAnswers({});
     setError(null);
@@ -352,10 +323,10 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     voiceStateRef.current = voiceState;
   }, [voiceState]);
 
-  // Push-to-talk (hold Left/Right Ctrl or F9 > 300ms -> release to send) or tap-to-toggle (quick press -> press again to send)
+  // Push-to-talk (hold Right Ctrl or F9 > 300ms -> release to send) or tap-to-toggle (quick press -> press again to send)
   useEffect(() => {
     const isPttKey = (e: KeyboardEvent) =>
-      ((e.key === "Control" || e.code === "ControlLeft" || e.code === "ControlRight") && !e.altKey && !e.metaKey && !e.shiftKey) ||
+      (e.code === "ControlRight" && !e.altKey && !e.metaKey && !e.shiftKey) ||
       (e.key === "F9" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey);
     const onKeyDown = (e: KeyboardEvent) => {
       if (!isPttKey(e)) {
@@ -455,14 +426,18 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     if (!clean || busy || inFlightRef.current || attached) return;
     if (modeRef.current !== "text-to-text") unlockAudio();
     stopVoice();
+    const asked = panelFor(reply) === "questions" ? reply?.questions ?? [] : [];
+    const chosen = chosenWith(asked, answers, clean);
+    const picked = asked.filter((q) => chosen[q.id]).map((q) => `${q.header}: ${q.options.find((o) => o.value === chosen[q.id])?.label ?? chosen[q.id]}`);
+    const body = { message: clean, ...(picked.length ? { answers: chosen } : {}) };
     const res = await ask(
       "Working on your request…",
       executingSubtextsFor("message", clean),
-      (signal) => (threadId ? agentService.send(threadId, { message: clean }, signal) : agentService.start(clean, undefined, signal))
+      (signal) => (threadId ? agentService.send(threadId, body, signal) : agentService.start(clean, undefined, signal))
     );
-    if (res && take(res, clean) && message === text) setText("");
+    if (res && take(res, [clean, ...picked].join("\n")) && message === text) setText("");
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attached, busy, stopVoice, text, threadId, unlockAudio]);
+  }, [answers, attached, busy, reply, stopVoice, text, threadId, unlockAudio]);
 
   useEffect(() => {
     sayRef.current = say;
@@ -485,7 +460,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     box.style.height = `${Math.min(box.scrollHeight, 168)}px`;
   }, [text, bubbles.length]);
 
-  const startOver = () => { stopVoice(); stopSpeech(); remember(null); setAttached(null); holdCard(null); setThreadId(null); setReply(null); setBubbles([]); setAnswers({}); setError(null); setText(""); setHistoryOpen(false); };
+  const startOver = () => { setWriting(null); stopVoice(); stopSpeech(); remember(null); setAttached(null); holdCard(null); setThreadId(null); setReply(null); setBubbles([]); setAnswers({}); setError(null); setText(""); setHistoryOpen(false); };
 
   const openThread = async (id: string) => {
     setHistoryOpen(false);
@@ -500,6 +475,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
     if (!res.ok) { setError(res.message); return; }
     setThreadId(id);
     setReply(res.reply);
+    setWriting(null);
     setBubbles(bubblesOf(res.reply));
     setAnswers({});
     setText("");
@@ -532,14 +508,13 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
 
   const history = <ChatHistory threads={threads} failed={historyFailed && !threads} current={threadId} disabled={!!busy || restoring} onOpen={(id) => void openThread(id)} onNew={startOver} onRename={(id, title) => void renameThread(id, title)} onDelete={(id) => void deleteThread(id)} />;
 
-  const panel = panelFor(reply);
+  // what follows a reply (its questions, buttons and links) appears once the reply has been written out
+  const panel = writing === null ? panelFor(reply) : "idle";
+  const voiceStage = (spoken?: boolean): VoiceStage => (!spoken ? "none" : ttsLoadingKey === "auto" ? "preparing" : ttsSpeakingKey === "auto" ? "speaking" : "over");
+  const finishWriting = () => { stopSpeech(); setWriting(null); };
   const questions = reply?.questions ?? [];
   const decision = questions.length === 1 && isDecision(questions[0]) ? questions[0] : null;
   const collectedEntries = Object.entries(reply?.collected ?? {});
-  const remainingCount = reply?.missing_fields?.length || questions.length;
-  const totalCount = collectedEntries.length + remainingCount;
-  const progressPct = totalCount > 0 ? Math.round((collectedEntries.length / totalCount) * 100) : 0;
-
   const empty = !restoring && bubbles.length === 0;
   const canType = !busy && !restoring && !attached;
 
@@ -576,7 +551,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
           <button type="button" onClick={() => holdCard(null)} className="underline font-medium cursor-pointer">Remove</button>
         </p>
       )}
-      <div className="flex items-end gap-3 rounded-2xl border border-[#D8DEE9] bg-white pl-5 pr-3 py-3 shadow-[0_6px_24px_rgba(0,11,44,0.07)] transition-colors focus-within:border-brand-primary">
+      <div className={`flex flex-wrap items-end gap-x-3 gap-y-1 border bg-white pl-5 pr-3 sm:flex-nowrap transition-all focus-within:border-brand-primary ${empty ? "rounded-[28px] border-[#D5D9EC] py-4 shadow-[0_18px_50px_rgba(35,30,120,0.12)]" : "rounded-2xl border-[#D8DEE9] py-3 shadow-[0_6px_24px_rgba(0,11,44,0.07)]"}`}>
         <input ref={fileRef} type="file" accept=".xlsx,.xls,image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
         <button type="button" aria-label="Attach an Excel guest list or a card picture" title="Attach an Excel guest list or a card picture" disabled={!canType} onClick={() => fileRef.current?.click()} className="-ml-2 size-10 shrink-0 flex items-center justify-center rounded-xl text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
           <svg aria-hidden className="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15.2 7L8.6 13.6a2 2 0 102.8 2.8l6.4-6.6a4 4 0 00-5.6-5.6l-6.4 6.6a6 6 0 108.4 8.4L20.5 13" /></svg>
@@ -590,14 +565,14 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void say(text); } }}
           maxLength={2000}
           placeholder={panel === "questions" ? "Or tell Lumi in your own words…" : bubbles.length ? "Message Lumi…" : "Ask Lumi to create an event, add guests, or manage sessions…"}
-          className="flex-1 min-w-0 resize-none bg-transparent py-2 text-[15px] leading-6 text-[#15191C] placeholder-[#8A8F98] focus:outline-none disabled:opacity-60"
+          className="order-first w-full resize-none bg-transparent py-2 text-[15px] sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 leading-6 text-[#15191C] placeholder-[#8A8F98] focus:outline-none disabled:opacity-60"
           disabled={!canType}
         />
         {canStop && (
           <button type="button" onClick={() => void say("stop")} className="h-10 shrink-0 px-3.5 rounded-xl border border-[#D0D5DD] bg-white text-sm font-semibold text-[#15191C] hover:bg-gray-50 cursor-pointer">Stop</button>
         )}
         {!busy && (
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="ml-auto flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => selectMode(mode === "text-to-voice" ? "text-to-text" : "text-to-voice")}
@@ -657,7 +632,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
               disabled={!canType}
               aria-pressed={isListening}
               aria-label={isListening ? "Stop voice input" : "Start voice input"}
-              title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click or release to send" : "Live voice-to-text (hold Ctrl / F9 or tap)"}
+              title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click or release to send" : "Live voice-to-text (hold Right Ctrl / F9 or tap)"}
               className={`size-10 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 isListening
                   ? "bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm"
@@ -668,7 +643,11 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
             </button>
           </div>
         )}
-        {busy ? (
+        {!busy && writing !== null ? (
+          <button key="skip" type="button" aria-label="Show the whole reply" title="Show the whole reply" onClick={finishWriting} className="size-10 shrink-0 flex items-center justify-center rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white cursor-pointer">
+            <svg aria-hidden className="size-4" fill="currentColor" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
+          </button>
+        ) : busy ? (
           // keyed apart from Send, so the click that stops cannot submit the form
           <button key="stop" type="button" aria-label="Stop waiting" title="Stop waiting" onClick={() => waiting.current?.abort()} className="size-10 shrink-0 flex items-center justify-center rounded-xl bg-brand-primary hover:bg-brand-primary-hover text-white cursor-pointer">
             <svg aria-hidden className="size-4" fill="currentColor" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" /></svg>
@@ -683,9 +662,9 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         {voiceState === "connecting"
           ? "Connecting live voice transcription…"
           : voiceState === "listening"
-            ? "Listening… speak naturally. Release Ctrl/F9 or tap the waveform to send."
+            ? "Listening… speak naturally. Release Right Ctrl/F9 or tap the waveform to send."
             : mode === "voice-to-voice"
-              ? "Voice to Voice is on — hold or tap Ctrl, F9, or the waveform to speak, release to send."
+              ? "Voice to Voice is on — hold or tap Right Ctrl, F9, or the waveform to speak, release to send."
               : mode === "text-to-voice"
                 ? "Text to Voice is on — Lumi will speak every reply aloud."
                 : "Enter to send, Shift + Enter for a new line. Nothing is created until you approve the plan."}
@@ -698,9 +677,9 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
       {embedded ? (
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#E5E7EB] bg-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <AssistantMark size={28} />
+            <LumiMark size={28} working={!!busy} />
             <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-[#000B2C] truncate">Lumi</h2>
+              <h2 className="lumi-display text-sm font-semibold text-[#000B2C] truncate">Lumi</h2>
               <p className="text-[11px] text-[#6B6B6B] truncate">EventQRApp AI Agent</p>
             </div>
           </div>
@@ -728,26 +707,12 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
           <div className="w-72 max-w-[85%] border-l border-[#E5E7EB] bg-white shadow-xl">{history}</div>
         </div>
       )}
-      <section aria-label="Lumi chat" className="relative flex-1 min-w-0 min-h-0 flex flex-col">
-        <div className="flex-1 min-h-0 overflow-y-auto" aria-live="polite">
+      <section aria-label="Lumi chat" className="lumi-type relative flex-1 min-w-0 min-h-0 flex flex-col">
+        <div ref={scrollRef} className="scroll-visible relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain" aria-live="polite">
           {empty ? (
-            <div className="min-h-full w-full max-w-3xl mx-auto px-5 py-10 flex flex-col items-center justify-center text-center">
-              <AssistantMark size={76} />
-              <h2 className="mt-6 text-2xl sm:text-[32px] sm:leading-tight font-semibold text-[#000B2C]">Hi, I&apos;m Lumi</h2>
-              <p className="mt-3 max-w-xl text-[15px] leading-7 text-[#4B4F52]">Your EventQRApp assistant. Describe what you need in your own words — I&apos;ll ask for any missing details, show you the plan, and only create or update things after you approve.</p>
-              <div className="mt-8 w-full">{composer}</div>
-              <div className="mt-8 w-full grid gap-3 sm:grid-cols-3 text-left">
-                {EXAMPLES.map((example) => (
-                  <button key={example.title} type="button" onClick={() => { setText(example.message); inputRef.current?.focus(); }} className="group flex flex-col gap-1.5 rounded-xl border border-[#E5E7EB] bg-white p-4 text-left hover:border-brand-primary hover:bg-[#F7F9FF] transition-colors cursor-pointer">
-                    <span className="text-sm font-semibold text-[#15191C] group-hover:text-brand-primary">{example.title}</span>
-                    <span className="text-xs leading-5 text-[#6B6B6B] line-clamp-3">{example.message}</span>
-                  </button>
-                ))}
-              </div>
-              <p className="mt-8 max-w-xl text-xs leading-5 text-[#6B6B6B]">I can create, edit, cancel and delete events, add or remove guests, and add and assign staff. Attach an Excel file to add many guests, or a picture to use as the card. I always ask before changing anything. Passwords, account settings, payments, invoices and sending invitations stay with you.</p>
-              {error && <p role="alert" className="mt-4 w-full rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
-              <div ref={endRef} />
-            </div>
+            <>
+              <LumiWelcome composer={composer} working={!!busy} error={error} onPick={(message) => { setText(message); inputRef.current?.focus(); }} />
+            </>
           ) : (
             <div className="w-full max-w-3xl mx-auto px-5 py-8 space-y-7">
               {restoring && <p role="status" className="text-sm text-[#6B6B6B]">Looking for your conversation…</p>}
@@ -758,11 +723,13 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
                 </div>
               ) : (
                 <div key={i} className="flex items-start gap-4">
-                  <AssistantMark />
+                  <LumiMark working={b.fresh !== undefined && b.fresh === writing} />
                   <div className="min-w-0 flex-1 space-y-1.5">
                     {b.thought && <ThoughtSummary thought={b.thought} />}
-                    <AssistantMessageText text={b.text} />
-                    <button
+                    {b.fresh !== undefined && b.fresh === writing
+                      ? <RevealingReply text={b.text} voice={voiceStage(b.spoken)} position={voicePosition} onStep={follow} onDone={() => setWriting((now) => (now === b.fresh ? null : now))} />
+                      : <AssistantMessageText text={b.text} />}
+                    {!(b.fresh !== undefined && b.fresh === writing) && <button
                       type="button"
                       onClick={() => {
                         const msgKey = `msg-${i}`;
@@ -775,104 +742,38 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
                       </svg>
                       {ttsLoadingKey === `msg-${i}` ? "Generating voice…" : ttsSpeakingKey === `msg-${i}` ? "Stop audio" : "Listen"}
-                    </button>
+                    </button>}
                   </div>
                 </div>
               ))}
 
         {panel === "questions" && !decision && !attached && (
-          <form
-            className="rounded-2xl border border-[#CBD9FF] bg-white sm:ml-11 shadow-[0_8px_30px_rgba(15,45,138,0.08)] overflow-hidden transition-all duration-300"
-            onSubmit={(e) => { e.preventDefault(); if (readyToSend(questions, answers)) void answer(questions, answers); }}
-          >
-            {totalCount > 0 && (
-              <div className="bg-[#F6F8FD] px-5 sm:px-6 py-4 border-b border-[#E2EBFF] space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <span className={`h-2 w-2 rounded-full ${progressPct >= 100 ? "bg-emerald-600" : "bg-[#1F65FF]"}`} aria-hidden />
-                    <span className="text-xs font-semibold uppercase tracking-wider text-[#0F2D8A]">
-                      {reply?.intent === "CREATE_EVENT" ? "Event Setup Progress" : "Task Progress"}
-                    </span>
-                  </div>
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-semibold text-white ${
-                      progressPct >= 100 ? "bg-emerald-600" : "bg-[#1F65FF]"
-                    }`}
-                  >
-                    <span>{progressPct}% complete</span>
-                    <span className="opacity-70">·</span>
-                    <span className="font-medium opacity-95">{remainingCount} left</span>
-                  </span>
-                </div>
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#DCE6FF]">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ease-out ${
-                      progressPct >= 100 ? "bg-emerald-600" : "bg-[#1F65FF]"
-                    }`}
-                    style={{ width: `${Math.max(progressPct, 4)}%` }}
-                  />
-                </div>
-                {collectedEntries.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {collectedEntries.map(([k, v]) => (
-                      <span
-                        key={k}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-950 shadow-2xs"
-                      >
-                        <span aria-hidden className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-100 text-[9px] font-bold text-emerald-700">✓</span>
-                        <span className="text-emerald-700">{k}:</span>
-                        <span className="font-semibold truncate max-w-[180px]">{v}</span>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-            <div className="p-5 sm:p-6 space-y-5">
-              {questions.map((q) => <QuestionField key={q.id} q={q} value={answers[q.id] ?? ""} onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))} disabled={!!busy} />)}
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <p className="text-xs text-[#6B6B6B]">
-                  Need: <span className="font-medium text-[#15191C]">{questions.map((q) => q.header).join(", ")}</span> · or attach a file below.
-                </p>
-                <button type="submit" disabled={!!busy || !readyToSend(questions, answers)} className={primary}>Continue</button>
-              </div>
-            </div>
-          </form>
+          <QuestionsCard
+            title={reply?.intent === "CREATE_EVENT" ? "Setting up your event" : "A few details"}
+            questions={questions}
+            answers={answers}
+            collected={collectedEntries}
+            remaining={reply?.missing_fields?.length || questions.length}
+            busy={!!busy}
+            onAnswer={(id, v) => setAnswers((a) => ({ ...a, [id]: v }))}
+            onSubmit={() => void answer(questions, answers)}
+          />
         )}
 
         {(panel === "decision" || panel === "paused" || (panel === "questions" && decision)) && decision && !attached && (
-          <div className="rounded-xl border border-brand-primary/30 bg-[#F4F7FF] p-5 sm:p-6 space-y-4 sm:ml-11">
-            <p className="text-sm font-medium text-[#15191C]">{decision.text}</p>
-            <div className="flex flex-wrap gap-2">
-              {decision.options.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  disabled={!!busy}
-                  onClick={() => void answer(
-                    [decision],
-                    { [decision.id]: o.value },
-                    o.label === "Approve" ? "Creating your event…" : o.label === "Try again" ? "Retrying remaining steps…" : "Updating your request…",
-                    o.label === "Approve" ? "approve" : o.label === "Try again" ? "retry" : "answer"
-                  )}
-                  className={o.label === "Approve" || o.label === "Try again" ? primary : "px-5 py-2.5 border border-[#D0D5DD] bg-white text-sm font-semibold rounded-md cursor-pointer hover:bg-gray-50 disabled:opacity-50"}
-                >{o.label}</button>
-              ))}
-            </div>
-          </div>
+          <DecisionCard
+            question={decision}
+            busy={!!busy}
+            onChoose={(o) => void answer(
+              [decision],
+              { [decision.id]: o.value },
+              o.label === "Approve" ? "Creating your event…" : o.label === "Try again" ? "Retrying remaining steps…" : "Updating your request…",
+              o.label === "Approve" ? "approve" : o.label === "Try again" ? "retry" : "answer"
+            )}
+          />
         )}
 
-        {reply?.execution && reply.execution.steps.length > 0 && (panel === "paused" || panel === "done") && (
-          <ul className="rounded-xl border border-[#E5E7EB] bg-white divide-y divide-[#EEE] text-sm sm:ml-11" aria-label="Progress">
-            {reply.execution.steps.map((s) => (
-              <li key={s.key} className="flex items-center gap-3 px-4 py-2.5">
-                <span aria-hidden className={s.status === "done" ? "text-[#0F7A33]" : s.status === "failed" ? "text-[#B42318]" : "text-[#6B6B6B]"}>{stepMark(s.status)}</span>
-                <span className="flex-1 min-w-0 break-words">{s.label}</span>
-                <span className="text-xs text-[#6B6B6B]">{stepWords(s.status)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        {reply?.execution && reply.execution.steps.length > 0 && (panel === "paused" || panel === "done") && <StepsCard steps={reply.execution.steps} />}
 
         {panel === "done" && (
           <div className="flex flex-wrap items-center gap-3 sm:ml-11">
@@ -888,7 +789,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         {busy && <ExecutingStatus key={busy.label} label={busy.label} subtexts={busy.subtexts} />}
         {ttsLoadingKey === "auto" || ttsSpeakingKey === "auto" ? (
           <div role="status" className="flex items-center gap-3 text-sm text-[#4B4F52] sm:ml-11">
-            <span aria-hidden className="size-2 rounded-full bg-brand-primary animate-pulse" />
+            <LumiMark size={18} working />
             <span>{ttsLoadingKey === "auto" ? "Generating Lumi's voice…" : "Lumi is speaking…"}</span>
             <button type="button" onClick={stopSpeech} className="text-xs font-semibold text-brand-primary hover:underline cursor-pointer">Stop</button>
           </div>
@@ -899,7 +800,6 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
             {threadId && <button type="button" onClick={() => void reconnect()} className="underline font-medium cursor-pointer">Reconnect</button>}
           </p>
         )}
-        <div ref={endRef} />
             </div>
           )}
         </div>

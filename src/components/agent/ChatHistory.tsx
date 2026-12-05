@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import ConfirmModal from "@/components/common/ConfirmModal";
 import type { AgentThreadSummary } from "@/services/agentService";
 
 const when = (iso: string) => {
@@ -25,6 +27,8 @@ export default function ChatHistory({ threads, failed, current, disabled, onOpen
   const [menuId, setMenuId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
+  // the chat waiting for a yes or no before it is deleted
+  const [deleting, setDeleting] = useState<AgentThreadSummary | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const editRef = useRef<HTMLInputElement | null>(null);
 
@@ -63,7 +67,7 @@ export default function ChatHistory({ threads, failed, current, disabled, onOpen
         <button type="button" onClick={onNew} disabled={disabled} className="w-full rounded-md bg-brand-primary hover:bg-brand-primary-hover px-3 py-2.5 text-sm font-semibold text-white cursor-pointer disabled:opacity-50">+ New chat</button>
       </div>
       <p className="px-4 pb-2 text-xs font-semibold uppercase tracking-wide text-[#8A8F98]">Your chats</p>
-      <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-3">
+      <div className="scroll-visible relative flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 pb-3">
         {failed ? <p className="px-2 text-xs text-[#6B6B6B]">Your chats could not be loaded.</p>
           : threads === null ? <p role="status" className="px-2 text-xs text-[#6B6B6B]">Loading…</p>
           : threads.length === 0 ? <p className="px-2 text-xs text-[#6B6B6B]">Nothing yet. Your conversations will appear here.</p>
@@ -154,7 +158,7 @@ export default function ChatHistory({ threads, failed, current, disabled, onOpen
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setMenuId(null);
-                                  onDelete(t.thread_id);
+                                  setDeleting(t);
                                 }}
                                 className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[#B42318] hover:bg-[#FEF3F2] cursor-pointer"
                               >
@@ -175,6 +179,22 @@ export default function ChatHistory({ threads, failed, current, disabled, onOpen
           )}
       </div>
       <p className="border-t border-[#EEE] px-4 py-2.5 text-[11px] leading-4 text-[#8A8F98]">Chats are kept for 90 days.</p>
+      {deleting && createPortal(
+        <ConfirmModal
+          isOpen
+          tone="danger"
+          title="Delete this chat?"
+          message={`"${deleting.title}" will be permanently deleted. This cannot be undone.`}
+          confirmText="Yes, delete"
+          cancelText="No, keep it"
+          cancelButton
+          onResolve={(yes) => {
+            if (yes) onDelete?.(deleting.thread_id);
+            setDeleting(null);
+          }}
+        />,
+        document.body,
+      )}
     </nav>
   );
 }

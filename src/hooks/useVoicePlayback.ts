@@ -114,5 +114,11 @@ export function useVoicePlayback({ onError }: { onError: (message: string) => vo
     });
   }, [getAudio, onError, stop]);
 
-  return { loadingKey, speakingKey, speak, stop: () => stop(false), unlock };
+  /** Where the audio being played stands, so that words on screen can keep pace with it */
+  const position = useCallback(() => {
+    const audio = audioRef.current;
+    return audio && urlRef.current ? { time: audio.currentTime, duration: audio.duration } : null;
+  }, []);
+
+  return { position, loadingKey, speakingKey, speak, stop: () => stop(false), unlock };
 }

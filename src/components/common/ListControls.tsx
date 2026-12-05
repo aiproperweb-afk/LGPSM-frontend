@@ -15,8 +15,8 @@ interface ListControlsProps {
 // 17px label, 47px #FAFAFA search with the Figma search icon, then the page's actions.
 export default function ListControls({ label, searchId, placeholder, value, onChange, children }: ListControlsProps) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6">
-      <div className="flex flex-1 items-center gap-2.5 min-w-0">
+    <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 sm:gap-x-6">
+      <div className="flex flex-1 items-center gap-2.5 min-w-0 sm:min-w-[260px]">
         <label htmlFor={searchId} className="text-[17px] font-medium text-black shrink-0">{label}</label>
         <div className="relative flex-1 min-w-0">
           <Icon name="events/search" width={18} height={18} className="absolute left-4 top-1/2 -translate-y-1/2 opacity-60" />
@@ -30,7 +30,7 @@ export default function ListControls({ label, searchId, placeholder, value, onCh
           />
         </div>
       </div>
-      {children && <div className="flex items-center gap-3 shrink-0 w-fit">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">{children}</div>}
     </div>
   );
 }

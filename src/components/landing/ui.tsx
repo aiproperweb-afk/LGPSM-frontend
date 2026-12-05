@@ -23,7 +23,7 @@ export function Headline({ children, className = "", as: Tag = "h2" }: { childre
 export function SectionHeading({ title, subtitle, dark = false, wide = false, className = "" }: { title: string; subtitle?: string; dark?: boolean; wide?: boolean; className?: string }) {
   return (
     <SiteElement site="ui-2"><div className={`mx-auto flex ${wide ? "max-w-[1104px]" : "max-w-[900px]"} flex-col items-center gap-4 text-center ${className}`}>
-      <Headline className={`${dark ? "text-white" : "text-[#000B2C]"} ${wide ? "lg:whitespace-nowrap" : ""}`}>{title}</Headline>
+      <Headline className={`${dark ? "text-white" : "text-[#000B2C]"} ${wide ? "xl:whitespace-nowrap" : ""}`}>{title}</Headline>
       {subtitle ? <SiteElement site="ui-3"><p className={`${wide ? "max-w-none" : "max-w-[640px]"} text-[16px] leading-[1.6] sm:text-[17px] ${dark ? "text-[#C3CCE6]" : "text-[#4A5470]"}`}>{subtitle}</p></SiteElement> : null}
     </div></SiteElement>
   );

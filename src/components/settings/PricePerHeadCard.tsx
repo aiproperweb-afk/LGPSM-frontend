@@ -55,7 +55,7 @@ export default function PricePerHeadCard({
         </div>
 
         {/* Right Side Slider Adjuster */}
-        <div className="w-full md:w-[480px] bg-[#F7F7F7] rounded-md p-4 space-y-3">
+        <div className="w-full md:w-[480px] md:max-w-full min-w-0 bg-[#F7F7F7] rounded-md p-4 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium tracking-wide text-[#4B4F52] uppercase">
               ADJUST RATE

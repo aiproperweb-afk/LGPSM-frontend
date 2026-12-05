@@ -117,7 +117,7 @@ export default function EarningsTable({
           />
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-medium text-gray-700 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-gray-700 max-w-full">
           <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-md px-3 py-1.5">
             <input
               type="text"

@@ -1,64 +1,57 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
+import { parseReply, type Word } from "@/utils/lumiText";
 
-function renderInline(text: string): React.ReactNode[] {
-  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g);
-  return tokens.map((token, idx) => {
-    if (token.startsWith("**") && token.endsWith("**") && token.length > 4) {
-      return <strong key={idx} className="font-semibold text-[#000B2C]">{token.slice(2, -2)}</strong>;
-    }
-    if (token.startsWith("`") && token.endsWith("`") && token.length > 2) {
-      return <code key={idx} className="rounded bg-[#F1F5F9] px-1.5 py-0.5 text-[13px] font-mono text-[#0F172A]">{token.slice(1, -1)}</code>;
-    }
-    if (token.startsWith("*") && token.endsWith("*") && token.length > 2) {
-      return <em key={idx} className="italic">{token.slice(1, -1)}</em>;
-    }
-    return <React.Fragment key={idx}>{token}</React.Fragment>;
+function line(words: Word[], writing: boolean) {
+  return words.map((w) => {
+    const text = w.code
+      ? <code className="rounded bg-[#EEF0FF] px-1.5 py-0.5 text-[13px] font-mono text-[#1E1B4B]">{w.text}</code>
+      : w.bold ? <strong className="font-bold text-[#000B2C]">{w.text}</strong>
+        : w.italic ? <em className="italic text-[#3F3A8C]">{w.text}</em>
+          : w.text;
+    // while the reply is being written each new word fades in; a word already shown keeps its key, so it never fades twice
+    return writing ? <span key={w.at} className="lumi-word">{text}</span> : <React.Fragment key={w.at}>{text}</React.Fragment>;
   });
 }
 
 /**
- * Renders assistant replies with clean LLM-style typography (paragraphs, headings, bullet/numbered lists, bold, and inline code).
+ * Renders an assistant reply (paragraphs, headings, lists, bold names, italic details). With `visible` given, only that many words
+ * are shown, which is how a reply is written out on the screen.
  */
-export default function AssistantMessageText({ text }: { text: string }) {
-  const blocks = text.trim().split(/\n{2,}/);
+export default function AssistantMessageText({ text, visible }: { text: string; visible?: number }) {
+  const { blocks } = useMemo(() => parseReply(text), [text]);
+  const writing = visible !== undefined;
+  const shown = (words: Word[]) => (writing ? words.filter((w) => w.at < visible) : words);
 
   return (
-    <div className="min-w-0 flex-1 space-y-2.5 pt-0.5 text-[15px] font-normal leading-7 text-[#111827] break-words">
-      <span className="sr-only">Lumi: </span>
-      {blocks.map((block, blockIdx) => {
-        const lines = block.split("\n").map((l) => l.trimEnd());
-        const isBullets = lines.length > 0 && lines.every((l) => /^[-*•]\s+/.test(l));
-        if (isBullets) {
+    <div className="lumi-reply min-w-0 flex-1 space-y-3 pt-0.5 text-[15.5px] leading-7 text-[#1B2033] break-words">
+      <span className="sr-only">Lumi: {writing ? text : ""}</span>
+      <div aria-hidden={writing || undefined} className="space-y-3">
+        {blocks.map((block, i) => {
+          const lines = block.lines.map(shown).filter((l) => l.length > 0);
+          if (!lines.length) return null;
+          if (block.type === "ul" || block.type === "ol") {
+            const List = block.type;
+            return (
+              <List key={i} className={`${block.type === "ul" ? "list-disc" : "list-decimal"} pl-5 space-y-1.5 marker:text-[#7C6CF0]`}>
+                {lines.map((l, j) => <li key={j}>{line(l, writing)}</li>)}
+              </List>
+            );
+          }
+          if (block.type === "h") return <h3 key={i} className="lumi-display text-base font-semibold text-[#000B2C]">{line(lines[0], writing)}</h3>;
           return (
-            <ul key={blockIdx} className="list-disc pl-5 space-y-1">
-              {lines.map((l, i) => <li key={i}>{renderInline(l.replace(/^[-*•]\s+/, ""))}</li>)}
-            </ul>
+            <p key={i} className="whitespace-pre-wrap">
+              {lines.map((l, j) => (
+                <React.Fragment key={j}>
+                  {j > 0 && <br />}
+                  {line(l, writing)}
+                </React.Fragment>
+              ))}
+            </p>
           );
-        }
-        const isNumbered = lines.length > 0 && lines.every((l) => /^\d+\.\s+/.test(l));
-        if (isNumbered) {
-          return (
-            <ol key={blockIdx} className="list-decimal pl-5 space-y-1">
-              {lines.map((l, i) => <li key={i}>{renderInline(l.replace(/^\d+\.\s+/, ""))}</li>)}
-            </ol>
-          );
-        }
-        if (lines.length === 1 && /^#{1,3}\s+/.test(lines[0])) {
-          return <h3 key={blockIdx} className="text-[15px] font-semibold text-[#000B2C]">{renderInline(lines[0].replace(/^#{1,3}\s+/, ""))}</h3>;
-        }
-        return (
-          <p key={blockIdx} className="whitespace-pre-wrap">
-            {lines.map((l, i) => (
-              <React.Fragment key={i}>
-                {i > 0 && <br />}
-                {renderInline(l)}
-              </React.Fragment>
-            ))}
-          </p>
-        );
-      })}
+        })}
+      </div>
     </div>
   );
 }

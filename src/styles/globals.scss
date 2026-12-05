@@ -82,6 +82,19 @@ html {
   }
 }
 
+// A scrollbar that stays in view, for boxes whose content grows out of sight (the chat and its history). The width gets its own
+// gutter so nothing shifts when the bar appears.
+.scroll-visible {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
+}
+// engines without the standard properties
+@supports not (scrollbar-color: auto) {
+  .scroll-visible::-webkit-scrollbar { width: 8px; }
+  .scroll-visible::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 9999px; }
+}
+
 // ── Utility: Custom Scrollbar ─────────────────────────────────────────────
 .custom-scrollbar {
   &::-webkit-scrollbar {
@@ -456,6 +469,8 @@ input[type="checkbox"].check-green {
   transition: opacity 0.6s cubic-bezier(0.22, 0.61, 0.36, 1), transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
   will-change: opacity, transform;
 }
+// blocks waiting to slide in from a side sit past the edge: they must not make the page scroll sideways
+:has(> .reveal-left, > .reveal-right) { overflow-x: clip; }
 .reveal-up { transform: translateY(18px); }
 .reveal-left { transform: translateX(-28px); }
 .reveal-right { transform: translateX(28px); }
@@ -486,9 +501,11 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
 }
 
 // ── Lumi Agent Working / Thinking Silver Shimmer ──────────────────────────
+// One band of light per loop: the gradient is twice the text's width and moves exactly one tile, so the loop has no seam
+// and never shows a second band.
 @keyframes lumiTextShimmer {
-  0%   { background-position: 120% center; }
-  100% { background-position: -120% center; }
+  from { background-position: 200% center; }
+  to   { background-position: 0% center; }
 }
 
 .lumi-thinking-shimmer {
@@ -500,23 +517,7 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
     #64748b 65%,
     #334155 100%
   );
-  background-size: 240% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: lumiTextShimmer 1.8s linear infinite;
-}
-
-.lumi-step-shimmer {
-  background: linear-gradient(
-    90deg,
-    #6b7280 0%,
-    #9ca3af 35%,
-    #f3f4f6 50%,
-    #9ca3af 65%,
-    #6b7280 100%
-  );
-  background-size: 240% 100%;
+  background-size: 200% 100%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -525,5 +526,75 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
 
 @media (prefers-reduced-motion: reduce) {
   .lumi-thinking-shimmer { background: none; color: #374151; animation: none; }
-  .lumi-step-shimmer { background: none; color: #6b7280; animation: none; }
+}
+
+// ── Lumi's flower mark ─────────────────────────────────────────────────────
+@keyframes lumiTurn { to { transform: rotate(360deg); } }
+@keyframes lumiHue { to { filter: hue-rotate(360deg); } }
+@keyframes lumiBreathe {
+  0%, 100% { transform: scale(0.9); }
+  50%      { transform: scale(1); }
+}
+// at work: each petal folds in, twists and opens again, one after another
+@keyframes lumiBloom {
+  0%, 100% { transform: rotate(0deg) scale(0.42); }
+  45%      { transform: rotate(34deg) scale(1.12); }
+  70%      { transform: rotate(12deg) scale(0.86); }
+}
+@keyframes lumiSwirl {
+  0%   { transform: rotate(0deg); }
+  50%  { transform: rotate(250deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.lumi-mark { animation: lumiHue 10s linear infinite; }
+.lumi-flower { transform-box: view-box; transform-origin: 50px 50px; animation: lumiTurn 18s linear infinite; }
+.lumi-petal { transform-box: view-box; transform-origin: 50px 50px; animation: lumiBreathe 3s ease-in-out infinite; }
+.lumi-mark-working { animation-duration: 3.2s; }
+.lumi-mark-working .lumi-flower { animation: lumiSwirl 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.lumi-mark-working .lumi-petal { animation: lumiBloom 1.2s ease-in-out infinite; }
+
+// ── Lumi's words ───────────────────────────────────────────────────────────
+.lumi-type { font-family: var(--font-dm-sans), var(--font-inter), system-ui, sans-serif; }
+.lumi-display { font-family: var(--font-space-grotesk), var(--font-dm-sans), system-ui, sans-serif; letter-spacing: -0.01em; }
+@keyframes lumiWordIn {
+  from { opacity: 0; filter: blur(3px); }
+  to   { opacity: 1; filter: blur(0); }
+}
+.lumi-word { animation: lumiWordIn 0.45s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lumi-mark, .lumi-mark .lumi-flower, .lumi-mark .lumi-petal, .lumi-word { animation: none; }
+}
+
+// ── Lumi's welcome screen ──────────────────────────────────────────────────
+@keyframes lumiDrift {
+  0%, 100% { transform: translateX(-2%) scale(1); filter: blur(60px) hue-rotate(0deg); }
+  50%      { transform: translateX(2%) scale(1.08); filter: blur(60px) hue-rotate(180deg); }
+}
+.lumi-aurora {
+  background:
+    radial-gradient(closest-side at 32% 45%, rgba(124, 77, 255, 0.20), transparent),
+    radial-gradient(closest-side at 55% 35%, rgba(58, 134, 255, 0.18), transparent),
+    radial-gradient(closest-side at 70% 55%, rgba(255, 77, 109, 0.14), transparent);
+  filter: blur(60px);
+  animation: lumiDrift 16s ease-in-out infinite;
+}
+// the large mark on the welcome screen changes colour faster, so the movement through the colours is easy to see
+.lumi-mark.lumi-mark-hero { animation-duration: 5s; }
+// a ring of colour turning around the flower
+.lumi-halo {
+  background: conic-gradient(from 0deg, #ff4d6d, #ff9f1c, #ffd60a, #2ec4b6, #3a86ff, #8b5cf6, #ff4d6d);
+  filter: blur(26px);
+  opacity: 0.32;
+  animation: lumiTurn 6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lumi-aurora, .lumi-halo, .lumi-mark.lumi-mark-hero { animation: none; }
+}
+
+// A hidden label (sr-only is absolutely placed) inside a scrolling box that is not positioned escapes its clipping and stretches the
+// page around it, so a long list gave the whole screen a second scrollbar. Such a box holds its own labels.
+@layer base {
+  :where(.overflow-y-auto, .overflow-auto, .overflow-x-auto):where(:has(.sr-only)) { position: relative; }
 }

@@ -39,7 +39,7 @@ export default function ReportsHeaderControls({
   showOrganizer = true,
 }: ReportsHeaderControlsProps) {
   return (
-    <div className="flex flex-col md:flex-row md:items-center gap-3 w-full">
+    <div className="flex flex-col xl:flex-row xl:items-center gap-3 w-full">
       {/* an administrator chooses an organizer by typing or picking in one box; an organizer searches their own events */}
       {showOrganizer ? (
         <SearchSelect
@@ -68,7 +68,7 @@ export default function ReportsHeaderControls({
       </label>
       )}
 
-      <div className="flex flex-wrap md:flex-nowrap items-center gap-x-3 md:gap-x-0 gap-y-2">
+      <div className="flex flex-wrap xl:flex-nowrap items-center gap-x-3 xl:gap-x-0 gap-y-2">
         <div className="min-w-[208px] max-w-[300px] [&_button]:w-full">
           <CustomDropdown
             variant="plain"

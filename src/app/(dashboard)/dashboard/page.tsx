@@ -358,7 +358,7 @@ export default function DashboardPage() {
                   </Link>
                 </div>
               </div>
-              <div role="tablist" aria-label="Which events" className="mt-4 flex gap-6 border-b border-[#E0E0E0]">
+              <div role="tablist" aria-label="Which events" className="mt-4 flex flex-wrap gap-x-3 gap-y-1 sm:gap-x-6 border-b border-[#E0E0E0]">
                 {(["All", "Upcoming", "Ongoing", "Past"] as Tab[]).map((p) => (
                   <button key={p} type="button" role="tab" aria-selected={tab === p} onClick={() => { setTab(p); setPage(1); }} className={`-mb-px pb-2.5 text-sm cursor-pointer ${tab === p ? "border-b-2 border-[#15191C] text-[#15191C] font-medium" : "text-[#4B4F52] hover:text-[#15191C]"}`}>
                     {p === "All" ? "All Events" : `${p} Events`}

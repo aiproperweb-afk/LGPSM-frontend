@@ -23,6 +23,11 @@ export function answersFor(questions: AgentQuestion[], answers: Record<string, s
   return sent;
 }
 
+/** What a typed message takes along while questions are on screen: the choices already made there, so that none is lost. "Stop" goes alone. */
+export function chosenWith(questions: AgentQuestion[], answers: Record<string, string>, message: string): Record<string, string> {
+  return /^\s*(stop|cancel)\b/i.test(message) ? {} : answersFor(questions, answers);
+}
+
 const MARKS: Record<AgentStep["status"], string> = { done: "✓", failed: "✕", unknown: "?", pending: "…" };
 const WORDS: Record<AgentStep["status"], string> = { done: "created", failed: "not created", unknown: "not confirmed", pending: "waiting" };
 export const stepMark = (s: AgentStep["status"]): string => MARKS[s];

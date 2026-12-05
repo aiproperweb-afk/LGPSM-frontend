@@ -465,7 +465,7 @@ export default function EventListingPage() {
               </div>
             </div>
             <div className="min-w-0 max-w-full">{filterBar}</div>
-            <div className="flex items-center gap-3 shrink-0 w-fit ml-auto">
+            <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full ml-auto">
               <Link href="/events/add" className="inline-flex items-center gap-2 px-6 py-[11px] bg-[#1F65FF] hover:bg-[#1A56DB] text-white text-base font-semibold rounded-lg">
                 <Icon name="events/add-white" width={24} height={24} />
                 Add
@@ -513,9 +513,9 @@ export default function EventListingPage() {
     <div className="w-full min-h-full bg-white">
       <PageHeader title="Event" icon={<svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>} />
       <div className="p-4 sm:p-6 lg:px-9 lg:py-6 w-full space-y-4 pb-24">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 sm:gap-4">
           <label htmlFor="event-search" className="text-base font-medium text-black shrink-0">Search</label>
-          <div className="relative flex-1">
+          <div className="relative flex-1 sm:min-w-[220px]">
             <svg className="w-5 h-5 text-[#6B6B6B] absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
@@ -528,7 +528,7 @@ export default function EventListingPage() {
               className="w-full h-[47px] pl-11 pr-4 bg-[#FAFAFA] border border-[#E0E0E0] rounded-md text-sm text-gray-900 placeholder:text-[#6B6B6B] focus:outline-none focus:border-black"
             />
           </div>
-          <div className="flex items-center gap-3 shrink-0 w-fit">
+          <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
             <div className="w-52">
               <CustomDropdown
                 value={selectedOrganizerId}

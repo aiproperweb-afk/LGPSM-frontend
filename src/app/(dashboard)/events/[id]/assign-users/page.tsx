@@ -413,7 +413,7 @@ export default function EventAssignUsersPage() {
               />
             </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0 w-fit">
+          <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
             <CustomDropdown
               variant="plain"
               ariaLabel="Which system users to show"
