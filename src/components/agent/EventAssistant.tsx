@@ -8,6 +8,7 @@ import ChatHistory from "@/components/agent/ChatHistory";
 import AttachmentPanel, { cardUseWords, putCardOn, type HeldCard } from "@/components/agent/AttachmentPanel";
 import { answersFor, chosenWith, attachmentKind, bubbleText, cleanHistoryAssistantText, creatingEvent, eventPath, executingSubtextsFor, finished, heldCardNext, isDecision, STOPPED_WAITING, panelFor, threadKey } from "@/utils/agentChat";
 import { useAuth } from "@/context/AuthContext";
+import { VOICE_ENABLED } from "@/constants/voice";
 import { useLiveVoiceInput } from "@/hooks/useLiveVoiceInput";
 import { useVoicePlayback } from "@/hooks/useVoicePlayback";
 import AssistantMessageText from "@/components/agent/AssistantMessageText";
@@ -196,6 +197,8 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
       try { setHeldCard(JSON.parse(localStorage.getItem(heldKey(userId)) || "null")); } catch { /* none */ }
       try {
         const saved = localStorage.getItem(modeKey(userId));
+        // with voice off, a voice mode chosen earlier is not brought back
+        if (!VOICE_ENABLED) return;
         if (saved === "text-to-voice" || saved === "voice-to-voice" || saved === "text-to-text") {
           modeRef.current = saved;
           setMode(saved);
@@ -325,6 +328,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
 
   // Push-to-talk (hold Right Ctrl or F9 > 300ms -> release to send) or tap-to-toggle (quick press -> press again to send)
   useEffect(() => {
+    if (!VOICE_ENABLED) return;
     const isPttKey = (e: KeyboardEvent) =>
       (e.code === "ControlRight" && !e.altKey && !e.metaKey && !e.shiftKey) ||
       (e.key === "F9" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey);
@@ -573,74 +577,78 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
         )}
         {!busy && (
           <div className="ml-auto flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => selectMode(mode === "text-to-voice" ? "text-to-text" : "text-to-voice")}
-              disabled={!canType}
-              aria-pressed={mode === "text-to-voice"}
-              aria-label="Text to Voice mode"
-              title={mode === "text-to-voice" ? "Text to Voice: On (click to turn off)" : "Text to Voice: hear Lumi speak replies"}
-              className={`h-10 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                mode === "text-to-voice"
-                  ? "px-3 bg-[#E5ECFF] text-brand-primary ring-1 ring-brand-primary/35"
-                  : "w-10 text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
-              }`}
-            >
-              <svg aria-hidden className="size-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
-              </svg>
-              {mode === "text-to-voice" && <span className="hidden sm:inline">Text to Voice</span>}
-            </button>
-            <button
-              type="button"
-              onClick={() => selectMode(mode === "voice-to-voice" ? "text-to-text" : "voice-to-voice")}
-              disabled={!canType}
-              aria-pressed={mode === "voice-to-voice"}
-              aria-label="Voice to Voice mode"
-              title={mode === "voice-to-voice" ? "Voice to Voice: On (click to turn off)" : "Voice to Voice: speak and hear Lumi reply aloud"}
-              className={`h-10 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                mode === "voice-to-voice"
-                  ? "px-3 bg-[#E5ECFF] text-brand-primary ring-1 ring-brand-primary/35"
-                  : "w-10 text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
-              }`}
-            >
-              <svg aria-hidden className="size-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 1a3 3 0 00-3 3v6a3 3 0 006 0V4a3 3 0 00-3-3zM19 9v1a7 7 0 01-14 0V9M8 21h8M12 17v4" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M20.5 6.5a5 5 0 010 5" />
-              </svg>
-              {mode === "voice-to-voice" && <span className="hidden sm:inline">Speak</span>}
-            </button>
-            <button
-              type="button"
-              onClick={handleToggleVoice}
-              onPointerDown={() => {
-                if (mode === "voice-to-voice" && !isListening && canType) {
-                  holdStartRef.current = Date.now();
-                }
-              }}
-              onPointerUp={() => {
-                const startedAt = holdStartRef.current;
-                if (startedAt !== null && Date.now() - startedAt >= 300 && isListening) {
-                  holdStartRef.current = null;
-                  stopVoice();
-                  const spoken = textRef.current.trim();
-                  if (spoken) void sayRef.current(spoken);
-                } else {
-                  holdStartRef.current = null;
-                }
-              }}
-              disabled={!canType}
-              aria-pressed={isListening}
-              aria-label={isListening ? "Stop voice input" : "Start voice input"}
-              title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click or release to send" : "Live voice-to-text (hold Right Ctrl / F9 or tap)"}
-              className={`size-10 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                isListening
-                  ? "bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm"
-                  : "text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
-              }`}
-            >
-              <WhisperFlowIcon active={isListening} />
-            </button>
+            {VOICE_ENABLED && (
+              <>
+              <button
+                type="button"
+                onClick={() => selectMode(mode === "text-to-voice" ? "text-to-text" : "text-to-voice")}
+                disabled={!canType}
+                aria-pressed={mode === "text-to-voice"}
+                aria-label="Text to Voice mode"
+                title={mode === "text-to-voice" ? "Text to Voice: On (click to turn off)" : "Text to Voice: hear Lumi speak replies"}
+                className={`h-10 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  mode === "text-to-voice"
+                    ? "px-3 bg-[#E5ECFF] text-brand-primary ring-1 ring-brand-primary/35"
+                    : "w-10 text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
+                }`}
+              >
+                <svg aria-hidden className="size-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+                </svg>
+                {mode === "text-to-voice" && <span className="hidden sm:inline">Text to Voice</span>}
+              </button>
+              <button
+                type="button"
+                onClick={() => selectMode(mode === "voice-to-voice" ? "text-to-text" : "voice-to-voice")}
+                disabled={!canType}
+                aria-pressed={mode === "voice-to-voice"}
+                aria-label="Voice to Voice mode"
+                title={mode === "voice-to-voice" ? "Voice to Voice: On (click to turn off)" : "Voice to Voice: speak and hear Lumi reply aloud"}
+                className={`h-10 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  mode === "voice-to-voice"
+                    ? "px-3 bg-[#E5ECFF] text-brand-primary ring-1 ring-brand-primary/35"
+                    : "w-10 text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
+                }`}
+              >
+                <svg aria-hidden className="size-4.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 1a3 3 0 00-3 3v6a3 3 0 006 0V4a3 3 0 00-3-3zM19 9v1a7 7 0 01-14 0V9M8 21h8M12 17v4" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M20.5 6.5a5 5 0 010 5" />
+                </svg>
+                {mode === "voice-to-voice" && <span className="hidden sm:inline">Speak</span>}
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleVoice}
+                onPointerDown={() => {
+                  if (mode === "voice-to-voice" && !isListening && canType) {
+                    holdStartRef.current = Date.now();
+                  }
+                }}
+                onPointerUp={() => {
+                  const startedAt = holdStartRef.current;
+                  if (startedAt !== null && Date.now() - startedAt >= 300 && isListening) {
+                    holdStartRef.current = null;
+                    stopVoice();
+                    const spoken = textRef.current.trim();
+                    if (spoken) void sayRef.current(spoken);
+                  } else {
+                    holdStartRef.current = null;
+                  }
+                }}
+                disabled={!canType}
+                aria-pressed={isListening}
+                aria-label={isListening ? "Stop voice input" : "Start voice input"}
+                title={voiceState === "connecting" ? "Connecting microphone…" : isListening ? "Listening… click or release to send" : "Live voice-to-text (hold Right Ctrl / F9 or tap)"}
+                className={`size-10 flex items-center justify-center rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  isListening
+                    ? "bg-brand-primary hover:bg-brand-primary-hover text-white shadow-sm"
+                    : "text-[#4B4F52] hover:bg-[#F2F5FC] hover:text-brand-primary"
+                }`}
+              >
+                <WhisperFlowIcon active={isListening} />
+              </button>
+              </>
+            )}
           </div>
         )}
         {!busy && writing !== null ? (
@@ -730,7 +738,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
                     {b.fresh !== undefined && b.fresh === writing
                       ? <RevealingReply text={b.text} voice={voiceStage(b.spoken)} position={voicePosition} onStep={follow} onDone={() => setWriting((now) => (now === b.fresh ? null : now))} />
                       : <AssistantMessageText text={b.text} />}
-                    {!(b.fresh !== undefined && b.fresh === writing) && <button
+                    {VOICE_ENABLED && !(b.fresh !== undefined && b.fresh === writing) && <button
                       type="button"
                       onClick={() => {
                         const msgKey = `msg-${i}`;
