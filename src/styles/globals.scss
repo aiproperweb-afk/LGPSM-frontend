@@ -541,16 +541,22 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
   45%      { transform: rotate(34deg) scale(1.12); }
   70%      { transform: rotate(12deg) scale(0.86); }
 }
+@keyframes lumiCore {
+  0%, 100% { transform: scale(0.85); opacity: 0.85; }
+  50%      { transform: scale(1.15); opacity: 1; }
+}
 @keyframes lumiSwirl {
   0%   { transform: rotate(0deg); }
   50%  { transform: rotate(250deg); }
   100% { transform: rotate(360deg); }
 }
 
-.lumi-mark { animation: lumiHue 10s linear infinite; }
+.lumi-mark { animation: lumiHue 16s linear infinite; }
 .lumi-flower { transform-box: view-box; transform-origin: 50px 50px; animation: lumiTurn 18s linear infinite; }
 .lumi-petal { transform-box: view-box; transform-origin: 50px 50px; animation: lumiBreathe 3s ease-in-out infinite; }
+.lumi-core { transform-box: view-box; transform-origin: 50px 50px; animation: lumiCore 3.6s ease-in-out infinite; }
 .lumi-mark-working { animation-duration: 3.2s; }
+.lumi-mark-working .lumi-core { animation-duration: 1.2s; }
 .lumi-mark-working .lumi-flower { animation: lumiSwirl 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
 .lumi-mark-working .lumi-petal { animation: lumiBloom 1.2s ease-in-out infinite; }
 
@@ -564,33 +570,109 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
 .lumi-word { animation: lumiWordIn 0.45s ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .lumi-mark, .lumi-mark .lumi-flower, .lumi-mark .lumi-petal, .lumi-word { animation: none; }
+  .lumi-mark, .lumi-mark .lumi-flower, .lumi-mark .lumi-petal, .lumi-mark .lumi-core, .lumi-word { animation: none; }
 }
 
 // ── Lumi's welcome screen ──────────────────────────────────────────────────
-@keyframes lumiDrift {
-  0%, 100% { transform: translateX(-2%) scale(1); filter: blur(60px) hue-rotate(0deg); }
-  50%      { transform: translateX(2%) scale(1.08); filter: blur(60px) hue-rotate(180deg); }
+// Everything is sized from the room there is (cqh, cqw), and the less needed parts step aside on short or narrow screens, so
+// the empty chat shows whole without a scrollbar.
+.lumi-welcome { container: lumi-welcome / size; }
+.lumi-stage {
+  --lumi-mark: clamp(56px, min(13cqh, 24cqw), 124px);
+  padding: clamp(8px, 2.5cqh, 40px) clamp(14px, 3cqw, 24px);
 }
+.lumi-hero { width: calc(var(--lumi-mark) * 1.3); height: calc(var(--lumi-mark) * 1.3); }
+.lumi-hero > svg { width: var(--lumi-mark); height: var(--lumi-mark); }
+.lumi-title { margin-top: clamp(0px, 1.4cqh, 18px); font-size: clamp(28px, min(6.2cqh, 12cqw), 54px); line-height: 1.08; }
+.lumi-question { margin-top: clamp(2px, 1cqh, 12px); font-size: clamp(17px, min(3.4cqh, 5.4cqw), 28px); line-height: 1.3; }
+.lumi-intro { margin-top: clamp(4px, 1.4cqh, 16px); font-size: clamp(13.5px, 1.9cqh, 16px); line-height: 1.65; }
+.lumi-composer { margin-top: clamp(10px, 3.4cqh, 40px); }
+.lumi-starters { margin-top: clamp(10px, 4cqh, 48px); gap: clamp(8px, 1.8cqh, 16px); }
+.lumi-starter { padding: clamp(10px, 2cqh, 20px); gap: clamp(6px, 1.2cqh, 12px); }
+.lumi-can { margin-top: clamp(10px, 3.6cqh, 44px); }
+
+// a shorter screen: the icon moves beside the words of each starting point
+@container lumi-welcome (max-height: 820px) {
+  .lumi-starter { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 2px; align-content: start; }
+  .lumi-starter-icon { grid-row: span 2; width: 24px; height: 24px; margin-top: 2px; }
+}
+@container lumi-welcome (max-height: 700px) {
+  .lumi-can { display: none; }
+  .lumi-hint { display: none; }
+}
+@container lumi-welcome (max-height: 590px) {
+  .lumi-starter-note { display: none; }
+  .lumi-starter { align-items: center; }
+  .lumi-starter-icon { grid-row: auto; width: 22px; height: 22px; }
+}
+@container lumi-welcome (max-height: 500px) {
+  .lumi-intro { display: none; }
+  .lumi-stage { --lumi-mark: clamp(44px, 12cqh, 64px); }
+}
+@container lumi-welcome (max-height: 420px) {
+  .lumi-starters { display: none; }
+}
+// phones: two columns of titles only
+@container lumi-welcome (max-width: 600px) {
+  .lumi-starters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lumi-starter { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 10px; }
+  .lumi-starter-icon { width: 22px; height: 22px; flex-shrink: 0; }
+  .lumi-starter-note, .lumi-can, .lumi-hint { display: none; }
+}
+
+// small phones: the message box takes two rows there, so the explanation gives way to it
+@container lumi-welcome (max-width: 600px) and (max-height: 560px) {
+  .lumi-intro { display: none; }
+  .lumi-stage { --lumi-mark: clamp(48px, 12cqh, 68px); padding-top: 8px; padding-bottom: 8px; }
+  .lumi-starter { padding: 8px 10px; }
+}
+
+// ── the light behind Lumi: separate soft pools of colour that drift past each other, and a glow that breathes round the flower
+@keyframes lumiDriftA { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(14%, 8%, 0) scale(1.12); } }
+@keyframes lumiDriftB { 0%, 100% { transform: translate3d(0, 0, 0) scale(1.08); } 50% { transform: translate3d(-12%, 10%, 0) scale(0.94); } }
+@keyframes lumiDriftC { 0%, 100% { transform: translate3d(0, 0, 0) scale(0.96); } 50% { transform: translate3d(7%, -10%, 0) scale(1.1); } }
+@keyframes lumiGlow { 0%, 100% { transform: scale(0.94); opacity: 0.8; } 50% { transform: scale(1.08); opacity: 1; } }
+
 .lumi-aurora {
-  background:
-    radial-gradient(closest-side at 32% 45%, rgba(124, 77, 255, 0.20), transparent),
-    radial-gradient(closest-side at 55% 35%, rgba(58, 134, 255, 0.18), transparent),
-    radial-gradient(closest-side at 70% 55%, rgba(255, 77, 109, 0.14), transparent);
-  filter: blur(60px);
-  animation: lumiDrift 16s ease-in-out infinite;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  // fades out before the edges, so the light never ends in a visible line
+  -webkit-mask-image: radial-gradient(120% 88% at 50% 22%, #000 30%, transparent 76%);
+  mask-image: radial-gradient(120% 88% at 50% 22%, #000 30%, transparent 76%);
+
+  > span { position: absolute; width: min(46cqw, 520px); aspect-ratio: 1; border-radius: 50%; will-change: transform; }
+  > span:nth-child(1) { left: 16%; top: -14%; background: radial-gradient(closest-side, rgba(139, 92, 246, 0.26), rgba(139, 92, 246, 0.10) 55%, transparent); animation: lumiDriftA 17s ease-in-out infinite; }
+  > span:nth-child(2) { right: 14%; top: -10%; background: radial-gradient(closest-side, rgba(56, 139, 255, 0.24), rgba(56, 139, 255, 0.09) 55%, transparent); animation: lumiDriftB 21s ease-in-out infinite; }
+  > span:nth-child(3) { left: 28%; top: 8%; background: radial-gradient(closest-side, rgba(244, 114, 182, 0.20), rgba(244, 114, 182, 0.07) 55%, transparent); animation: lumiDriftC 19s ease-in-out infinite; }
+  > span:nth-child(4) { right: 26%; top: 6%; background: radial-gradient(closest-side, rgba(251, 176, 90, 0.17), rgba(45, 212, 191, 0.08) 55%, transparent); animation: lumiDriftA 23s ease-in-out infinite reverse; }
+}
+@container lumi-welcome (max-width: 600px) {
+  .lumi-aurora > span { width: 92cqw; }
+  .lumi-aurora > span:nth-child(odd) { left: -8%; }
+  .lumi-aurora > span:nth-child(even) { right: -8%; }
 }
 // the large mark on the welcome screen changes colour faster, so the movement through the colours is easy to see
-.lumi-mark.lumi-mark-hero { animation-duration: 5s; }
-// a ring of colour turning around the flower
+.lumi-mark.lumi-mark-hero { animation-duration: 9s; }
+.lumi-hero > svg { filter: drop-shadow(0 10px 18px rgba(67, 56, 202, 0.22)); }
+.lumi-hero-light { position: absolute; border-radius: 50%; pointer-events: none; }
+// two layers of light: a wide ring of colour turning slowly, and a soft white bloom close to the petals
 .lumi-halo {
-  background: conic-gradient(from 0deg, #ff4d6d, #ff9f1c, #ffd60a, #2ec4b6, #3a86ff, #8b5cf6, #ff4d6d);
-  filter: blur(26px);
-  opacity: 0.32;
-  animation: lumiTurn 6s linear infinite;
+  inset: -16%;
+  background: conic-gradient(from 0deg, #f472b6, #fb923c, #facc15, #2dd4bf, #3b82f6, #8b5cf6, #f472b6);
+  -webkit-mask-image: radial-gradient(closest-side, transparent 18%, #000 52%, transparent);
+  mask-image: radial-gradient(closest-side, transparent 18%, #000 52%, transparent);
+  filter: blur(18px);
+  opacity: 0.42;
+  animation: lumiTurn 12s linear infinite;
+}
+.lumi-bloom {
+  inset: 6%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95), rgba(196, 181, 253, 0.35) 60%, transparent);
+  animation: lumiGlow 4.5s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .lumi-aurora, .lumi-halo, .lumi-mark.lumi-mark-hero { animation: none; }
+  .lumi-aurora > span, .lumi-halo, .lumi-bloom, .lumi-mark.lumi-mark-hero { animation: none; }
 }
 
 // A hidden label (sr-only is absolutely placed) inside a scrolling box that is not positioned escapes its clipping and stretches the

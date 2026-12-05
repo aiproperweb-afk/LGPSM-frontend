@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isDecision, readyToSend, answersFor, panelFor, finished, threadKey, eventPath, bubbleText, cleanHistoryAssistantText, executingSubtextsFor, attachmentKind, creatingEvent, heldCardNext, eventChoices } from "./agentChat.ts";
+import { isDecision, readyToSend, answersFor, panelFor, finished, threadKey, eventPath, bubbleText, cleanHistoryAssistantText, executingSubtextsFor, attachmentKind, creatingEvent, heldCardNext, eventChoices, chosenWith } from "./agentChat.ts";
 
 const q = (id, required = true, type = "text") => ({ id, header: id, text: id, type, options: [], allow_custom: true, required });
 const reply = (status, extra = {}) => ({ thread_id: "t", status, reply: "", missing_fields: [], questions: [], collected: {}, restricted: [], ...extra });
@@ -84,4 +84,8 @@ test("the events offered for a file come from the server's plain list, without c
   assert.match(choices[0].label, /^Soil Summit · .*2031$/);
   assert.equal(choices[1].label, "Draft");
   assert.deepEqual(eventChoices(undefined), []);
+});
+
+test("a typed stop takes no clicked answers with it", () => {
+  for (const said of ["stop", "Cancel.", "never mind", "please stop", "forget it"]) assert.deepEqual(chosenWith([{ id: "rsvp" }], { rsvp: "yes" }, said), {}, said);
 });

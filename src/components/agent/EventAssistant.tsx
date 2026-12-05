@@ -564,7 +564,7 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void say(text); } }}
           maxLength={2000}
-          placeholder={panel === "questions" ? "Or tell Lumi in your own words…" : bubbles.length ? "Message Lumi…" : "Ask Lumi to create an event, add guests, or manage sessions…"}
+          placeholder={panel === "questions" ? "Or tell Lumi in your own words…" : bubbles.length ? "Message Lumi…" : "Ask Lumi about your events…"}
           className="order-first w-full resize-none bg-transparent py-2 text-[15px] sm:order-none sm:w-auto sm:min-w-0 sm:flex-1 leading-6 text-[#15191C] placeholder-[#8A8F98] focus:outline-none disabled:opacity-60"
           disabled={!canType}
         />
@@ -658,7 +658,8 @@ export default function EventAssistant({ embedded = false, onClose }: { embedded
           </button>
         )}
       </div>
-      <p className="mt-2 px-1 text-xs text-[#6B6B6B] text-center">
+      {/* the small empty screen drops the typing tip to save room, never the voice status */}
+      <p className={`${voiceState !== "connecting" && voiceState !== "listening" && mode === "text-to-text" ? "lumi-hint " : ""}mt-2 px-1 text-xs text-[#6B6B6B] text-center`}>
         {voiceState === "connecting"
           ? "Connecting live voice transcription…"
           : voiceState === "listening"
