@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createFlower, petalPaths, stepFlower } from "./lumiMotion.ts";
+import { BLOW, createFlower, GUST, leafPaths, MOTES, moteAt, stepFlower, streakAt, STREAKS, windAt } from "./lumiMotion.ts";
 
 const run = (f, seconds, working, fps = 60) => { for (let i = 0; i < seconds * fps; i++) stepFlower(f, 1 / fps, working); return f; };
 
@@ -28,9 +28,39 @@ test("a hidden tab does not make the flower jump", () => {
   assert.ok(f.t <= 0.1 + 1e-9);
 });
 
-test("a petal starts at the middle and ends in one point at its tip", () => {
-  const { body } = petalPaths(40, 16, 5);
-  assert.ok(body.startsWith("M50 50 C") && body.endsWith("50 50 Z"));
-  assert.equal(body.split("55 10").length - 1, 1);
-  assert.doesNotMatch(body, /NaN/);
+test("a leaf stands on its stalk from the middle, with one tip, even on both sides when it is not bent", () => {
+  const { body, veins } = leafPaths(40, 16, 0);
+  assert.ok(veins.startsWith("M50 50 L"));
+  assert.equal(body.split("50 10").length - 1, 1);
+  const xs = [...body.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[1]));
+  assert.equal(Math.round((Math.min(...xs) + Math.max(...xs)) * 100) / 100, 100);
+  assert.doesNotMatch(body + veins, /NaN/);
+  assert.notEqual(leafPaths(40, 16, 6).body, body);
+});
+
+test("a gust passes every few seconds, with calm between", () => {
+  assert.ok(GUST >= 3 && GUST <= 4);
+  assert.equal(windAt(0).strength, 0);
+  assert.ok(windAt(0.8 + BLOW / 2).strength > 0.99);
+  assert.equal(windAt(0.8 + BLOW + 0.2).strength, 0);
+  assert.ok(windAt(0.8 + GUST + BLOW / 2).strength > 0.99);
+});
+
+test("a gust carries the whorl downwind, swings the top and bottom leaves round that way, and lets them come back", () => {
+  const calm = run(createFlower(), 0.7, false);
+  const blown = run(createFlower(), 1.7, false);
+  assert.ok(blown.drift.x > 2 && Math.abs(calm.drift.x) < 0.1);
+  assert.ok(blown.petals[0].sway.x > 7, `top leaf ${blown.petals[0].sway.x}`);
+  assert.ok(Math.abs(run(createFlower(), 4.1, false).drift.x) < 0.6);
+});
+
+test("wind lines and dust show only while it blows and travel left to right", () => {
+  for (let i = 0; i < STREAKS.length; i++) assert.equal(streakAt(1, i).opacity, 0);
+  for (let i = 0; i < MOTES; i++) {
+    assert.equal(moteAt(1, i).opacity, 0);
+    assert.equal(moteAt(0, i).opacity, 0);
+    assert.ok(moteAt(0.7, i).x > moteAt(0.35, i).x);
+  }
+  assert.ok(streakAt(0.5, 1).opacity > 0.3);
+  assert.ok(streakAt(0.6, 1).offset < streakAt(0.4, 1).offset);
 });

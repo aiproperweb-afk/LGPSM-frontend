@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import { createFlower, petalPaths, PETALS, stepFlower, type FlowerState } from "./lumiMotion";
+import { createFlower, leafPaths, MOTES, moteAt, PETALS, stepFlower, streakAt, STREAKS, windAt, type FlowerState } from "./lumiMotion";
 
-// six petal colours going round the spectrum, each as (lit side, shaded side, outline); at work a brighter "aurora" set, so the two
-// states are told apart by colour as well as by movement
-const RESTING = [["#FF8FB4", "#E83E7C", "#8E1546"], ["#FFB470", "#F57A1F", "#8F3A08"], ["#FFDC5C", "#F2AA0C", "#8A5A00"], ["#6EE7CF", "#12AE98", "#05574C"], ["#7DB6FF", "#3A72EE", "#16338C"], ["#B99BFF", "#7F45E6", "#3B1684"]];
-const WORKING = [["#7EEFFF", "#12A8E0", "#04547A"], ["#AE98FF", "#6A35F0", "#2D0F8A"], ["#FF8FE8", "#DE22AE", "#7A0A5E"], ["#FF9E92", "#F0405A", "#8A1026"], ["#FFE27A", "#F79A0A", "#8A4A00"], ["#85F2B8", "#0CBB78", "#045C3A"]];
-const PETAL = { length: 47, width: 17 };
+// one autumn colour for the whole mark, as [lit half, shaded half, veins and outline]; at work it glows a shade brighter
+const RESTING = ["#F4602F", "#D2411A", "#7C1F06"];
+const WORKING = ["#FF7A36", "#EE5214", "#8A2A04"];
+const LEAF = { length: 50, width: 17 };
 
 // every mark on the page is driven by one animation loop, which only runs while there is something on screen to move
 const moving = new Set<(now: number) => void>();
@@ -26,14 +25,17 @@ function animate(draw: (now: number) => void): () => void {
 function pose(f: FlowerState, i: number) {
   const p = f.petals[i];
   const turn = i * (360 / PETALS) + f.angle + p.sway.x;
-  return { transform: `rotate(${Math.round(turn * 100) / 100} 50 50)`, ...petalPaths(PETAL.length * p.stretch.x, PETAL.width, p.bend.x) };
+  // a leaf also turns a little face-on and edge-on as it flutters: narrower as it reaches out
+  return { transform: `rotate(${Math.round(turn * 100) / 100} 50 50)`, ...leafPaths(LEAF.length * p.stretch.x, LEAF.width * (2 - p.stretch.x), p.bend.x) };
 }
 
 const STILL = createFlower();
+const speck = (i: number) => (i % 3 === 0 ? "M-3.8 0 L0 -2 L3.8 0 L0 2 Z" : "M-2.2 0 L0 -1.3 L2.2 0 L0 1.3 Z");
 
 /**
- * Lumi's mark: an anime flower. Six pointed petals with flat two-tone shading, an ink outline and a streak of light turn round a
- * small heart. The petals move on springs, so they lag, overshoot and flick at the tips. While Lumi is
+ * Lumi's mark, drawn anime fashion: a whorl of five autumn maple leaves in one colour, each with hard two-tone shading, an ink outline
+ * and a white shine, turning on their stalks round a small heart. The leaves move on springs, so they lag, overshoot and flick at the tips. Every few
+ * seconds a gust crosses from the left with its wind lines and dust (larger marks only), pushing the leaves downwind. While Lumi is
  * working they spin and beat one after another. The large mark draws at the screen's rate, small ones at 30 frames a second, nothing is
  * drawn while off screen, and it stays still for people who ask for less motion.
  */
@@ -54,6 +56,9 @@ export default function LumiMark({ size = 28, working = false, className = "" }:
       paths: Array.from(g.querySelectorAll("path")),
     }));
     const heart = root.querySelector<SVGGElement>("[data-heart]");
+    const streaks = Array.from(root.querySelectorAll<SVGPathElement>("[data-streak]"));
+    const motes = Array.from(root.querySelectorAll<SVGPathElement>("[data-mote]"));
+    const whorl = root.querySelector<SVGGElement>("[data-whorl]");
     const gap = size >= 90 ? 0 : 1000 / 30 - 4;
     let last = 0;
     const draw = (now: number) => {
@@ -66,8 +71,21 @@ export default function LumiMark({ size = 28, working = false, className = "" }:
         paths[0].setAttribute("d", at.body);
         paths[1].setAttribute("d", at.shade);
         paths[2].setAttribute("d", at.body);
-        paths[3]?.setAttribute("d", at.shine);
+        paths[3]?.setAttribute("d", at.veins);
+        paths[4]?.setAttribute("d", at.shine);
       }
+      whorl?.setAttribute("transform", `translate(${f.drift.x.toFixed(2)} 0)`);
+      const { p } = windAt(f.t);
+      streaks.forEach((line, i) => {
+        const at = streakAt(p, i);
+        line.setAttribute("stroke-dashoffset", String(at.offset));
+        line.setAttribute("opacity", String(at.opacity));
+      });
+      motes.forEach((mote, i) => {
+        const at = moteAt(p, i);
+        mote.setAttribute("transform", `translate(${at.x} ${at.y}) rotate(${at.turn})`);
+        mote.setAttribute("opacity", String(at.opacity));
+      });
       const beat = 1 + 0.12 * Math.sin(f.t * (busy.current ? 9 : 2.4));
       heart?.setAttribute("transform", `translate(50 50) scale(${beat.toFixed(3)}) translate(-50 -50)`);
     };
@@ -82,24 +100,38 @@ export default function LumiMark({ size = 28, working = false, className = "" }:
     return () => { seen.disconnect(); run(false); };
   }, [size]);
 
-  const colors = working ? WORKING : RESTING;
-  const ink = detailed ? 1.1 : 2;
+  const [light, shade, line] = working ? WORKING : RESTING;
+  const ink = detailed ? 0.9 : 1.8;
   return (
     <svg ref={svg} aria-hidden width={size} height={size} viewBox="0 0 100 100" className={`lumi-mark shrink-0 select-none overflow-visible ${className}`}>
-      {colors.map(([light, shade, line], i) => {
-        const at = pose(STILL, i);
-        return (
-          <g key={i} data-petal={i} transform={at.transform}>
-            <path d={at.body} fill={light} />
-            <path d={at.shade} fill={shade} />
-            <path d={at.body} fill="none" stroke={line} strokeWidth={ink} strokeLinejoin="round" />
-            {size >= 24 && <path d={at.shine} fill="none" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" />}
-          </g>
-        );
-      })}
-      <g data-heart="">
-        <circle cx="50" cy="50" r="8" fill="#FFF3C4" stroke="#B45309" strokeWidth={ink * 0.8} />
+      <g data-whorl="">
+        {Array.from({ length: PETALS }, (_, i) => {
+          const at = pose(STILL, i);
+          return (
+            <g key={i} data-petal={i} transform={at.transform}>
+              <path d={at.body} fill={light} />
+              <path d={at.shade} fill={shade} />
+              <path d={at.body} fill="none" stroke={line} strokeWidth={ink} strokeLinejoin="round" />
+              {size >= 24 && <path d={at.veins} fill="none" stroke={line} strokeWidth={ink * 0.65} strokeOpacity={detailed ? 0.5 : 1} strokeLinecap="round" />}
+              {size >= 24 && <path d={at.shine} fill="none" stroke="#fff" strokeWidth={1.8} strokeLinecap="round" />}
+            </g>
+          );
+        })}
+        <g data-heart="">
+          <circle cx="50" cy="50" r="6" fill={shade} stroke={line} strokeWidth={ink} />
+          <circle cx="48" cy="48" r="2" fill="#fff" />
+        </g>
       </g>
+      {detailed && (
+        <g fill={light} stroke={light}>
+          {STREAKS.map((d) => (
+            <path key={d} data-streak="" d={d} pathLength={100} fill="none" strokeWidth={1.6} strokeLinecap="round" strokeDasharray="34 200" opacity={0} />
+          ))}
+          {Array.from({ length: MOTES }, (_, i) => (
+            <path key={i} data-mote="" d={speck(i)} stroke="none" opacity={0} />
+          ))}
+        </g>
+      )}
     </svg>
   );
 }

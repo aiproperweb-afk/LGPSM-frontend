@@ -547,10 +547,10 @@ html:not([data-intro="play"]) .hero-anim-nav { animation-name: hero-nav-in; anim
 // the empty chat shows whole without a scrollbar.
 .lumi-welcome { container: lumi-welcome / size; }
 .lumi-stage {
-  --lumi-mark: clamp(56px, min(13cqh, 24cqw), 124px);
+  --lumi-mark: clamp(68px, min(17cqh, 30cqw), 156px);
   padding: clamp(8px, 2.5cqh, 40px) clamp(14px, 3cqw, 24px);
 }
-.lumi-hero { width: calc(var(--lumi-mark) * 1.3); height: calc(var(--lumi-mark) * 1.3); }
+.lumi-hero { width: calc(var(--lumi-mark) * 1.3); height: calc(var(--lumi-mark) * 1.18); }
 .lumi-hero > svg { width: var(--lumi-mark); height: var(--lumi-mark); }
 .lumi-title { margin-top: clamp(0px, 1.4cqh, 18px); font-size: clamp(28px, min(6.2cqh, 12cqw), 54px); line-height: 1.08; }
 .lumi-question { margin-top: clamp(2px, 1cqh, 12px); font-size: clamp(17px, min(3.4cqh, 5.4cqw), 28px); line-height: 1.3; }
