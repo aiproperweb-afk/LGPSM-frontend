@@ -8,9 +8,8 @@ import { readyToSend, stepWords } from "@/utils/agentChat";
 const inputTypeOf = (q: AgentQuestion) => ({ date: "date", time: "time", number: "number", phone: "tel", text: "text", choice: "text" }[q.type]);
 
 const field = "h-12 w-full rounded-xl border border-[#DDE1EC] bg-white px-4 text-[15px] text-[#15191C] placeholder-[#9AA0AE] transition-shadow focus:border-[#6D5EF0] focus:outline-none focus:ring-4 focus:ring-[#6D5EF0]/15 disabled:opacity-60";
-const card = "overflow-hidden rounded-3xl border border-[#E3E5F0] bg-white shadow-[0_18px_44px_rgba(31,28,100,0.09)] sm:ml-11";
-const strip = <div aria-hidden className="h-1 w-full bg-gradient-to-r from-[#FF4D6D] via-[#8B5CF6] to-[#3A86FF]" />;
-const solid = "inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#4F46E5] to-[#6D28D9] px-6 py-3 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(79,70,229,0.28)] transition-all hover:-translate-y-px hover:shadow-[0_12px_26px_rgba(79,70,229,0.34)] cursor-pointer disabled:translate-y-0 disabled:cursor-not-allowed disabled:bg-none disabled:bg-[#E7E9F2] disabled:text-[#9AA3B2] disabled:shadow-none";
+const card = "overflow-hidden rounded-3xl border border-[#E3E5F0] bg-white shadow-sm sm:ml-11";
+const solid = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#4F46E5] px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#4338CA] cursor-pointer disabled:cursor-not-allowed disabled:bg-[#E7E9F2] disabled:text-[#9AA3B2]";
 const plain = "inline-flex items-center justify-center gap-2 rounded-xl border bg-white px-6 py-3 text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50";
 
 const Tick = ({ className = "size-3.5" }: { className?: string }) => (
@@ -74,7 +73,6 @@ export function QuestionsCard({ title, questions, answers, collected, remaining,
   const filled = questions.filter((q) => (answers[q.id] ?? "").trim() !== "").length;
   return (
     <form className={card} onSubmit={(e) => { e.preventDefault(); if (readyToSend(questions, answers)) onSubmit(); }}>
-      {strip}
       <div className="space-y-3 border-b border-[#EDEEF5] px-5 py-4 sm:px-7">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="lumi-display text-base font-bold text-[#000B2C]">{title}</h3>
@@ -82,7 +80,7 @@ export function QuestionsCard({ title, questions, answers, collected, remaining,
         </div>
         {total > 0 && (
           <div role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="h-1.5 w-full overflow-hidden rounded-full bg-[#ECEDF6]">
-            <div className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#3A86FF] transition-all duration-500 ease-out" style={{ width: `${Math.max(percent, 4)}%` }} />
+            <div className="h-full rounded-full bg-[#4F46E5] transition-all duration-500 ease-out" style={{ width: `${Math.max(percent, 4)}%` }} />
           </div>
         )}
         {collected.length > 0 && (
@@ -118,7 +116,6 @@ const TURNS_DOWN = /^(reject|discard|delete|stop)\b/i;
 export function DecisionCard({ question, busy, onChoose }: { question: AgentQuestion; busy: boolean; onChoose: (option: { value: string; label: string }) => void }) {
   return (
     <div className={card}>
-      {strip}
       <div className="space-y-5 px-5 py-5 sm:px-7 sm:py-6">
         <div className="flex items-start gap-3.5">
           <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#EEF0FF] text-[#4F46E5]">
