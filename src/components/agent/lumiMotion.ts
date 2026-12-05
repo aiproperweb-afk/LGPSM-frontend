@@ -1,16 +1,17 @@
-// How Lumi's flower moves and what its petals look like. Plain numbers in, plain numbers and SVG paths out, so it can be tested.
+// How Lumi's maple leaf is shaped and how it moves. Plain numbers in, plain numbers and SVG paths out, so it can be tested.
+// The website and the app each keep a copy of this file; keep the two alike.
 // Every moving part is a damped spring chasing a target: it starts late, overshoots a little and settles, as something with weight does.
 
-export const PETALS = 5;
+// the five lobes of the one leaf, from the lower left round to the lower right, as the way each points in degrees from straight up
+const LOBE_AT = [-95, -56, 0, 56, 95];
 
 export interface Spring { x: number; v: number }
-export interface PetalState { sway: Spring; stretch: Spring; bend: Spring }
-export interface FlowerState { t: number; angle: number; spin: number; drift: Spring; petals: PetalState[] }
+export interface LeafState { t: number; rock: Spring; drift: Spring; lobes: Spring[] }
 
 const spring = (x: number): Spring => ({ x, v: 0 });
 
-export function createFlower(): FlowerState {
-  return { t: 0, angle: 0, spin: 0, drift: spring(0), petals: Array.from({ length: PETALS }, () => ({ sway: spring(0), stretch: spring(1), bend: spring(4) })) };
+export function createLeaf(): LeafState {
+  return { t: 0, rock: spring(0), drift: spring(0), lobes: LOBE_AT.map(() => spring(0)) };
 }
 
 function pull(s: Spring, target: number, stiffness: number, damping: number, dt: number) {
@@ -18,7 +19,8 @@ function pull(s: Spring, target: number, stiffness: number, damping: number, dt:
   s.x += s.v * dt;
 }
 
-const clamp = (n: number, limit: number) => Math.max(-limit, Math.min(limit, n));
+const part = (p: number, from: number, span: number) => Math.max(0, Math.min(1, (p - from) / span));
+
 /** A gust blows from left to right every GUST seconds and takes BLOW seconds to pass; the first one comes soon after the mark appears. */
 export const GUST = 5;
 export const BLOW = 2.4;
@@ -36,30 +38,24 @@ export function windAt(t: number): { p: number; strength: number } {
   return { p, strength: swell * (1 + 0.16 * Math.sin(p * 23) + 0.08 * Math.sin(p * 41)) };
 }
 
-function tick(f: FlowerState, dt: number, working: boolean) {
+function tick(f: LeafState, dt: number, working: boolean) {
   f.t += dt;
-  const spinTarget = working ? 120 + 70 * Math.sin(f.t * 3.2) : 12;
-  f.spin += (spinTarget - f.spin) * Math.min(1, 2.5 * dt);
-  f.angle = (f.angle + f.spin * dt) % 360;
-  pull(f.drift, 4 * windAt(f.t).strength, 40, 6, dt); // the whole whorl is carried downwind a little, then swings home
-  f.petals.forEach((p, i) => {
-    const phase = (i * Math.PI * 2) / PETALS; // the movement travels round the flower, petal after petal
-    const heading = phase + (f.angle * Math.PI) / 180; // where this leaf points, clockwise from straight up
-    // the gust reaches the leaves on the left before those on the right
-    const wind = windAt(f.t - 0.14 * (1 + Math.sin(heading))).strength * (working ? 0.5 : 1);
-    const turnToWind = Math.cos(heading) * wind; // how hard it is pushed round to point downwind
-    const flutter = wind * Math.sin(f.t * 17 - phase * 3);
-    const sway = (working ? 15 * Math.sin(f.t * 6.5 - phase) : 3.5 * Math.sin(f.t * 1.6 - phase)) + 16 * turnToWind + 4 * flutter;
-    const stretch = (working ? 0.94 + 0.16 * Math.sin(f.t * 6.5 - phase * 2) : 1 + 0.035 * Math.sin(f.t * 2.1 - phase)) + 0.08 * Math.sin(heading) * wind;
-    pull(p.sway, sway, 55, 5.5, dt);
-    pull(p.stretch, stretch, 80, 7, dt);
-    // the tip is blown downwind and trails behind the way the petal is moving, then whips back
-    pull(p.bend, clamp(4 - f.spin * 0.045 - p.sway.v * 0.11 + 10 * turnToWind + 3 * flutter, 12), 95, 6.5, dt);
+  const { strength } = windAt(f.t);
+  // the whole leaf rocks on the end of its stalk; a gust leans it downwind, and at work it waves to and fro
+  const rock = (working ? 11 * Math.sin(f.t * 4.6) : 3 * Math.sin(f.t * 1.4)) + strength * (13 + 2.5 * Math.sin(f.t * 13));
+  pull(f.rock, rock, 42, 5, dt);
+  pull(f.drift, 3 * strength, 40, 6, dt);
+  f.lobes.forEach((lobe, i) => {
+    // the gust reaches the lobes on the left before those on the right
+    const wind = windAt(f.t - 0.07 * i).strength * (working ? 0.5 : 1);
+    const flex = (working ? 7 * Math.sin(f.t * 8 - i * 1.25) : 1.8 * Math.sin(f.t * 1.9 - i * 1.3)) + wind * (6 + 5 * Math.sin(f.t * 15 - i * 2.1));
+    // each lobe trails behind the way the leaf is rocking, then whips back
+    pull(lobe, flex - f.rock.v * 0.09, 90, 6, dt);
   });
 }
 
-/** Moves the flower on by `seconds`. A long gap (a hidden tab) is not replayed, and large steps are split so the springs stay calm. */
-export function stepFlower(f: FlowerState, seconds: number, working: boolean): FlowerState {
+/** Moves the leaf on by `seconds`. A long gap (a hidden tab) is not replayed, and large steps are split so the springs stay calm. */
+export function stepLeaf(f: LeafState, seconds: number, working: boolean): LeafState {
   let left = Math.min(Math.max(seconds, 0), 0.1);
   while (left > 0) {
     const dt = Math.min(left, 1 / 60);
@@ -70,7 +66,6 @@ export function stepFlower(f: FlowerState, seconds: number, working: boolean): F
 }
 
 const n = (value: number) => Math.round(value * 100) / 100;
-const part = (p: number, from: number, span: number) => Math.max(0, Math.min(1, (p - from) / span));
 
 /** The wind: long, gently waving currents crossing the mark from left to right. */
 export const STREAKS = [
@@ -81,6 +76,25 @@ export const STREAKS = [
 ];
 /** Each current is drawn as a comet: a long faint tail under shorter, stronger strokes at its head, as [length of 100, width, opacity]. */
 export const LAYERS: [number, number, number][] = [[44, 0.6, 0.45], [24, 1.1, 0.55], [9, 1.7, 0.75]];
+
+/** How long a path of "M x y C ..." curves is. The phone's SVG cannot be told to treat a line as 100 long, so strokes are measured. */
+export function curveLength(d: string): number {
+  const v = (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+  let total = 0;
+  let [x, y] = v;
+  for (let c = 2; c + 5 < v.length; c += 6) {
+    const [x0, y0, [x1, y1, x2, y2, x3, y3]] = [x, y, v.slice(c, c + 6)];
+    for (let k = 1; k <= 20; k++) {
+      const t = k / 20;
+      const u = 1 - t;
+      const nx = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3;
+      const ny = u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3;
+      total += Math.hypot(nx - x, ny - y);
+      [x, y] = [nx, ny];
+    }
+  }
+  return total;
+}
 
 /** Where the head of current `i` has reached (the line counts as 100 long) at point `p` of a gust, and how much of it shows. */
 export function streakAt(p: number, i: number): { head: number; opacity: number } {
@@ -114,28 +128,52 @@ export function moteAt(p: number, i: number): { x: number; y: number; size: numb
   };
 }
 
-// one side of a maple leaf, from where it leaves the stalk to its tip, as [how far out, how far along]
-const SIDE: [number, number][] = [
-  [0.05, 0.36], [0.5, 0.3], [0.46, 0.43], [1, 0.54], [0.72, 0.6], [0.84, 0.72], [0.42, 0.68], [0.52, 0.82], [0.22, 0.77], [0.28, 0.9], [0.1, 0.87],
+// the right half of the leaf standing upright on its stalk at (0,0), from the stalk round to the top point
+const HALF: [number, number][] = [
+  [3, 0], [15, 7], [14, 0], [26, 1], [23, -7], [31, -12], [23, -17], [46, -23], [42, -27], [52, -34], [40, -34], [41, -41],
+  [31, -38], [32, -45], [20, -37], [13, -30], [14, -46], [19, -44], [15, -55], [20, -56], [8, -62], [8, -68], [4, -66], [0, -78],
 ];
-// the veins: from a point on the middle rib out towards the point of a lobe
-const VEINS: [number, [number, number]][] = [[0.42, [0.38, 0.34]], [0.46, [0.76, 0.54]], [0.62, [0.4, 0.78]]];
+const OUTLINE: [number, number][] = [[0, 0], ...HALF, ...HALF.slice(0, -1).reverse().map(([x, y]): [number, number] => [-x, y])];
+// the veins, each from where it branches out towards a point of the leaf
+const VEINS: [number, number][][] = [
+  [[0, 0], [0, -24], [0, -48], [0, -69]],
+  [[0, 0], [15, -11], [29, -20], [44, -29]],
+  [[0, 0], [-15, -11], [-29, -20], [-44, -29]],
+  [[0, 0], [10, -1], [21, 0]],
+  [[0, 0], [-10, -1], [-21, 0]],
+  [[0, -24], [7, -33], [12, -43]],
+  [[0, -24], [-7, -33], [-12, -43]],
+  [[0, -48], [6, -53], [12, -56]],
+  [[0, -48], [-6, -53], [-12, -56]],
+  [[15, -11], [23, -11], [28, -11]],
+  [[-15, -11], [-23, -11], [-28, -11]],
+];
+
+// the leaf sits tipped to the left, its point up and its stalk running down to the right
+const BASE = { x: 56, y: 66 };
+const TILT = (-32 * Math.PI) / 180;
+const SCALE = 0.9;
+/** Where the stalk ends: the leaf rocks about this point. */
+export const FOOT = { x: 74, y: 97 };
+export const STALK = `M${BASE.x} ${BASE.y} Q${BASE.x + 10} ${BASE.y + 15} ${FOOT.x} ${FOOT.y}`;
 
 /**
- * One maple leaf pointing up from the middle (50,50) on its stalk, bending more towards the tip. `body` is its outline, `shade` the
- * darker half, `veins` the stalk, middle rib and side veins,
- * `shine` the anime highlight on the lit half.
+ * The leaf's outline and veins with each lobe flexed by its own angle. The flex grows towards the tips and passes smoothly from one
+ * lobe to the next, so the leaf stays in one piece.
  */
-export function leafPaths(length: number, width: number, bend: number): { body: string; shade: string; veins: string; shine: string } {
-  const at = (out: number, along: number) => `${n(50 + out * width + bend * along * along)} ${n(50 - length * along)}`;
-  const right = SIDE.map(([out, along]) => at(out, along));
-  const left = SIDE.map(([out, along]) => at(-out, along)).reverse();
-  const half = `M${at(0, 0.33)} L${right.join(" L")} L${at(0, 1)}`;
-  const veins = VEINS.flatMap(([from, [out, along]]) => [1, -1].map((side) => `M${at(0, from)} L${at(out * side, along)}`));
+export function leafShape(lobes: number[]): { body: string; veins: string } {
+  const at = ([x, y]: [number, number]) => {
+    const r = Math.hypot(x, y);
+    const way = (Math.atan2(x, -y) * 180) / Math.PI;
+    let i = 0;
+    while (i < LOBE_AT.length - 2 && way > LOBE_AT[i + 1]) i++;
+    const q = part(way, LOBE_AT[i], LOBE_AT[i + 1] - LOBE_AT[i]);
+    const flex = ((lobes[i] * (1 - q) + lobes[i + 1] * q) * Math.min(1, r / 55) ** 2 * Math.PI) / 180;
+    const turn = TILT + flex;
+    return `${n(BASE.x + SCALE * (x * Math.cos(turn) - y * Math.sin(turn)))} ${n(BASE.y + SCALE * (x * Math.sin(turn) + y * Math.cos(turn)))}`;
+  };
   return {
-    body: `${half} L${left.join(" L")} Z`,
-    shade: `${half} L${at(0, 0.7)} Z`,
-    veins: `M50 50 L${at(0, 0.42)} L${at(0, 0.68)} L${at(0, 0.94)} ${veins.join(" ")}`,
-    shine: `M${at(-0.56, 0.54)} Q${at(-0.3, 0.58)} ${at(-0.2, 0.72)} M${at(-0.13, 0.8)} L${at(-0.09, 0.84)}`,
+    body: `M${OUTLINE.map(at).join(" L")} Z`,
+    veins: VEINS.map((vein) => `M${vein.map(at).join(" L")}`).join(" "),
   };
 }
