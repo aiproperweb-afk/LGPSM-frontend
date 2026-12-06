@@ -258,7 +258,7 @@ export default function PublicInvitationPage() {
   const endDate = event.schedule?.end ? new Date(event.schedule.end) : null;
   const formatDateTime = (d: Date | null) =>
     d && !isNaN(d.getTime())
-      ? (() => { const f = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true, timeZone: event.timeZone }).formatToParts(d); const g = (t: string) => f.find((x) => x.type === t)?.value ?? ""; return `${g("day")} ${g("month")} ${g("year")}, ${g("hour")}:${g("minute")} ${g("dayPeriod").toUpperCase()}`; })()
+      ? (() => { const f = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true, timeZone: event.timeZone }).formatToParts(d); const g = (t: string) => f.find((x) => x.type === t)?.value ?? ""; return `${g("day")}-${g("month")}-${g("year")}, ${g("hour")}:${g("minute")} ${g("dayPeriod").toUpperCase()}`; })()
       : "TBD";
   // Only mentioned when the check-in window differs from the event's own hours
   const admissionOpens = event.admission?.opensAt ? new Date(event.admission.opensAt) : null;

@@ -20,8 +20,9 @@ export function isValidIso(value: string | null | undefined): value is string {
   return parseIso(value) !== null;
 }
 
-// The one date-and-time format used everywhere: "26 Sep 2026, 10:30 AM"
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// The one date-and-time format used everywhere: day first, dd-mm-yyyy ("26-09-2026, 10:30 AM")
+const two = (n: number): string => String(n).padStart(2, "0");
+const dayText = (date: Date): string => `${two(date.getDate())}-${two(date.getMonth() + 1)}-${date.getFullYear()}`;
 const clock = (date: Date): string => {
   const h = date.getHours();
   return `${String(h % 12 || 12).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
@@ -29,7 +30,7 @@ const clock = (date: Date): string => {
 export function formatDateTime(value: string | null | undefined, fallback = ""): string {
   const date = parseIso(value);
   if (!date) return fallback;
-  return `${String(date.getDate()).padStart(2, "0")} ${MONTHS[date.getMonth()]} ${date.getFullYear()}, ${clock(date)}`;
+  return `${dayText(date)}, ${clock(date)}`;
 }
 
 // Tables used to have their own short format ("25/12/25 11:00 AM"); there is now only one format, so this is the same call
@@ -64,12 +65,12 @@ export function isAfter(end: string | null | undefined, start: string | null | u
 }
 
 
-// ---- Display of dates in the Indian format (en-IN), "12 Nov 2026". formatDateTime and formatCompactDateTime above stay as they are.
+// ---- Display of dates: dd-mm-yyyy, "12-11-2026".
 export const DISPLAY_LOCALE = "en-IN";
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
- * "12 Nov 2026". A date with no time (`2026-11-12`, what a date input holds) is a calendar day, not an instant: it is shown as that
+ * "12-11-2026". A date with no time (`2026-11-12`, what a date input holds) is a calendar day, not an instant: it is shown as that
  * day whatever the time zone, never moved to the day before or after. A full timestamp is shown in the browser's own time zone, as
  * everywhere else in the web app (see the rules at the top of this file).
  */
@@ -84,17 +85,17 @@ export function formatDate(value: string | Date | null | undefined, fallback = "
     date = value instanceof Date ? value : parseIso(value);
   }
   if (!date || isNaN(date.getTime())) return fallback;
-  return date.toLocaleDateString(DISPLAY_LOCALE, { day: "numeric", month: "short", year: "numeric" });
+  return dayText(date);
 }
 
-/** "12 Nov" (a recent date without its year). */
+/** "12-11" (a recent date without its year). */
 export function formatDayMonth(value: string | Date | null | undefined, fallback = ""): string {
   const date = value instanceof Date ? value : parseIso(value as string | null | undefined);
   if (!date || isNaN(date.getTime())) return fallback;
-  return date.toLocaleDateString(DISPLAY_LOCALE, { day: "numeric", month: "short" });
+  return `${two(date.getDate())}-${two(date.getMonth() + 1)}`;
 }
 
-/** "12 Nov 2026, 09:42 AM": a date and time on one line (lists, logs). */
+/** "12-11-2026, 09:42 AM": a date and time on one line (lists, logs). */
 export function formatDateAndTime(value: string | Date | null | undefined, fallback = ""): string {
   const date = value instanceof Date ? value : parseIso(value as string | null | undefined);
   if (!date || isNaN(date.getTime())) return fallback;

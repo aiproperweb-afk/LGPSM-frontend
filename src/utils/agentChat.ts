@@ -1,3 +1,4 @@
+import { formatDate } from "./dateTime.ts";
 // What the event assistant's chat screen decides from a reply: which questions are decisions (one click, nothing else to fill in), whether the
 // answers to a round are complete, and what to show for the steps of creating the event.
 import type { AgentQuestion, AgentReply, AgentStep } from "@/services/agentService";
@@ -184,7 +185,7 @@ export function eventChoices(data: unknown): EventChoice[] {
       const title = e.title || "Untitled event";
       const start = new Date(e.schedule?.start ?? "");
       // the date tells apart events that share a name
-      const day = Number.isNaN(start.getTime()) ? "" : start.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+      const day = Number.isNaN(start.getTime()) ? "" : formatDate(start);
       return { value: String(e._id || e.id || ""), title, label: day ? `${title} · ${day}` : title };
     })
     .filter((e) => e.value);

@@ -9,9 +9,9 @@ export default function BillingDateField({ value, onChange, placeholder, label, 
   return <DateField value={value} onChange={onChange} placeholder={placeholder} title={label} min={min} max={max} />;
 }
 
-/** "2026-01-04" -> "4 Jan, 2026" (the list uses the same style), without a timezone shift. */
+/** "2026-01-04" -> "04-01-2026" (dd-mm-yyyy, as everywhere), without a timezone shift. */
 export function formatDay(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   if (!y || !m || !d) return iso;
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).replace(/^(\d+ \w+) /, "$1, ");
+  return `${String(d).padStart(2, "0")}-${String(m).padStart(2, "0")}-${y}`;
 }
