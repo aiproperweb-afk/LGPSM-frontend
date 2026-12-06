@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPhoneNumber } from "@/utils/eventUtils";
 import React from "react";
 import { InviteeLog, AccessLog, SessionReport, ReportSessionColumn } from "@/types/reports";
 import { CheckInRecord } from "@/services/checkInService";
@@ -304,7 +305,7 @@ export default function ReportsLogsTable({
                 {!loadingDetails && inviteeLogs.map((log) => (
                   <tr key={log.id} className="hover:bg-gray-50/80 transition-colors">
                     <td className="py-4 px-4 font-semibold text-gray-900 max-w-[220px] truncate" title={log.name}>{log.name}</td>
-                    <td className="py-4 px-4 text-gray-600">{log.mobile}</td>
+                    <td className="py-4 px-4 text-gray-600">{formatPhoneNumber(log.mobile) || log.mobile}</td>
                     <td className="py-4 px-4 text-gray-900">{log.guestsIn} of {log.guestCount}</td>
                     <td className="py-4 px-4">
                       {log.invitationStatus === "Sent" && (

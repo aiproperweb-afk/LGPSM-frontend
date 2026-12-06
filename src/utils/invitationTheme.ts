@@ -96,3 +96,17 @@ export function themeCssVars(theme: InvitationTheme): Record<string, string> {
     "--inv-heading": theme.heading === "serif" ? "Georgia, 'Times New Roman', serif" : "inherit",
   };
 }
+
+/** The look of the invitation EMAIL (blue buttons, grey panels, light-blue notes): the public invitation page uses the same, whatever the card's own colours */
+export const EMAIL_LOOK_VARS: Record<string, string> = {
+  "--inv-bg": "#FFFFFF",
+  "--inv-primary": "#0B57D0",
+  "--inv-on-primary": "#FFFFFF",
+  "--inv-accent": "#0B57D0",
+  "--inv-accent-text": "#0B57D0",
+  "--inv-ink": "#1F1F1F",
+  "--inv-soft": "#F1F3F4", // grey panels for plain text
+  "--inv-note": "#D3E3FD", // light blue for informative notes
+  "--inv-line": "#DADCE0",
+  "--inv-heading": "inherit",
+};

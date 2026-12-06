@@ -29,7 +29,8 @@ import RowMenu, { EditIcon, TrashIcon } from "@/components/common/RowMenu";
 import Icon from "@/components/icons/Icon";
 import AddSystemUserModal from "@/components/users/AddSystemUserModal";
 import type { UserData } from "@/services/tokenStorage";
-import { formatDate } from "@/utils/dateTime";
+import { formatDate, formatDateTime } from "@/utils/dateTime";
+import { formatPhoneNumber } from "@/utils/eventUtils";
 
 export default function AllUsersPage() {
   const { confirm } = useAlert();
@@ -159,6 +160,7 @@ export default function AllUsersPage() {
         phone: u.phone || u.contactNo || "--",
         role: u.role,
         createdAt: u.createdAt,
+        ownerId: typeof u.createdBy === "object" && u.createdBy ? String(u.createdBy._id || u.createdBy.id || "") : u.createdBy ? String(u.createdBy) : undefined,
         assignments: userAssignmentsMap[u._id || u.id] || [],
       }));
 
@@ -309,6 +311,16 @@ export default function AllUsersPage() {
       setErrorFeedback("Select at least one session, or choose \"All sessions\".");
       return;
     }
+
+    // Putting someone on two events that run at the same time is allowed, but never by accident (the event's own tab asks the same)
+    try {
+      const overlapRes = await assignmentService.getOverlaps(selectedEventId, true);
+      const found = overlapRes && overlapRes.success && Array.isArray(overlapRes.data) ? overlapRes.data : [];
+      const clashes = found
+        .filter((o) => o.overlaps && ids.includes(o.userId))
+        .map((o) => `${users.find((x) => x.id === o.userId)?.name || "A user"}: "${o.title}" (${formatDateTime(o.start)} – ${formatDateTime(o.end)})`);
+      if (clashes.length > 0 && !(await confirm({ title: "Overlapping events", message: `Already assigned to another event at the same time:\n${clashes.join("\n")}\n\nAssign anyway?`, confirmText: "Assign anyway" }))) return;
+    } catch { /* the warning is advisory: the assignment still goes ahead if it cannot be loaded */ }
 
     try {
       setSubmittingAssign(true);
@@ -544,6 +556,7 @@ aria-label="Select all"
                 <th className="relative py-3 px-4 w-10"><span className="sr-only">Select</span></th>
                 <th className="py-3 px-4 font-medium">User Name</th>
                 <th className="py-3 px-4 font-medium">Assigned Events & Sessions</th>
+                {isAdminView && <th className="py-3 px-4 font-medium">Organizer</th>}
                 <th className="py-3 px-4 font-medium">Email</th>
                 <th className="py-3 px-4 font-medium">Phone Number</th>
                 <th className="py-3 px-4 text-right font-medium">Action</th>
@@ -552,12 +565,12 @@ aria-label="Select all"
             <tbody className="divide-y divide-gray-200 text-[#4B4F52]">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="p-0"><TableSkeleton rows={5} cols={5} label="Loading system users" /></td>
+                  <td colSpan={7} className="p-0"><TableSkeleton rows={5} cols={5} label="Loading system users" /></td>
                 </tr>
               ) : filteredUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-gray-500 text-sm">
-                    No SYSTEM_USER accounts found. Add users using the Add User button.
+                  <td colSpan={7} className="py-12 text-center text-gray-500 text-sm">
+                    No system users yet. Add users using the Add User button.
                   </td>
                 </tr>
               ) : (
@@ -659,8 +672,9 @@ aria-label={`Select ${u.name}`}
                         )}
                       </td>
 
+                      {isAdminView && <td className="py-4 px-4 text-gray-600">{(() => { const o = organizers.find((x) => String((x as { _id?: string; id?: string })._id || (x as { id?: string }).id) === u.ownerId); return o?.fullName || "—"; })()}</td>}
                       <td className="py-4 px-4 text-gray-600">{u.email}</td>
-                      <td className="py-4 px-4 text-gray-600">{u.phone}</td>
+                      <td className="py-4 px-4 text-gray-600">{u.phone === "--" ? u.phone : formatPhoneNumber(u.phone) || u.phone}</td>
 
                       <td className="py-4 px-4 text-right">
                         <RowMenu

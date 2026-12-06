@@ -10,7 +10,7 @@ import InvitationBento from "@/components/invitation/InvitationBento";
 import { Ico } from "@/components/invitation/InviteParts";
 import BrandLoader from "@/components/common/BrandLoader";
 import CustomDropdown from "@/components/common/CustomDropdown";
-import { resolveInvitationTheme, themeCssVars } from "@/utils/invitationTheme";
+import { EMAIL_LOOK_VARS } from "@/utils/invitationTheme";
 import { contactWithCountryCode } from "@/utils/eventUtils";
 
 interface DietaryPrompt {
@@ -58,6 +58,7 @@ export default function PublicInvitationPage() {
   const [error, setError] = useState<string | null>(null);
   const [invitationData, setInvitationData] = useState<PublicInvitationData | null>(null);
   const [cardImageFailed, setCardImageFailed] = useState(false);
+  const [cardImageLoaded, setCardImageLoaded] = useState(false);
   const [cardFullscreen, setCardFullscreen] = useState(false);
   const [linkDismissed, setLinkDismissed] = useState(false);
   const closeCardFullscreen = useCallback(() => { setCardFullscreen(false); setLinkDismissed(true); }, []);
@@ -213,21 +214,19 @@ export default function PublicInvitationPage() {
   }
 
   const { event, invitee } = invitationData!;
-  const theme = resolveInvitationTheme(invitationData!.theme);
   const passStatus = invitationData!.credential?.status;
 
   // An old link whose pass was replaced: say so and point to the new message. Nothing about the new pass is shown here.
   if (passStatus === "REPLACED") {
     return (
-      <main style={themeCssVars(theme)} className="min-h-screen bg-[color:var(--inv-bg)] text-[color:var(--inv-ink)] flex items-center justify-center p-4 sm:p-6 font-sans">
-        <div className="max-w-lg w-full bg-white rounded-3xl border border-[color:var(--inv-line)] overflow-hidden">
-          <div className="px-7 pt-7 pb-8 text-center text-[color:var(--inv-on-primary)]" style={{ background: "linear-gradient(135deg, var(--inv-primary) 0%, color-mix(in srgb, var(--inv-primary) 72%, var(--inv-accent)) 100%)" }}>
-            <span className="inline-block px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.18em] mb-3 border border-current/30 bg-white/15">Access pass replaced</span>
-            <h1 style={{ fontFamily: "var(--inv-heading)" }} className="mx-auto max-w-[24rem] px-2 text-2xl font-bold leading-tight [overflow-wrap:anywhere]">{event.title}</h1>
+      <main style={EMAIL_LOOK_VARS} className="min-h-screen bg-[color:var(--inv-bg)] text-[color:var(--inv-ink)] flex items-center justify-center p-4 sm:p-6 font-sans">
+        <div className="max-w-lg w-full bg-white rounded-lg border border-[color:var(--inv-line)] overflow-hidden">
+          <div className="px-7 pt-8 text-center">
+            <p className="text-sm font-medium text-[color:var(--inv-accent-text)]">Access pass replaced</p>
+            <h1 className="mx-auto mt-1 max-w-[30rem] px-2 text-2xl leading-tight [overflow-wrap:anywhere]">{event.title}</h1>
           </div>
-          <div aria-hidden className="h-1.5 bg-[color:var(--inv-accent)]" />
           <div className="p-6">
-            <div role="alert" className="rounded-xl border border-[#E0E0E0] bg-[#F4F4F4] p-4 space-y-2 text-sm">
+            <div role="alert" className="rounded-2xl bg-[color:var(--inv-note)] p-4 space-y-2 text-sm">
               <p className="font-semibold">Hello {invitee.name}, this access pass has been replaced.</p>
               <p><strong className="font-semibold">This link and its QR code no longer work.</strong> We have sent you a new pass: please use the latest message from the organizer by email or WhatsApp.</p>
             </div>
@@ -259,7 +258,7 @@ export default function PublicInvitationPage() {
   const endDate = event.schedule?.end ? new Date(event.schedule.end) : null;
   const formatDateTime = (d: Date | null) =>
     d && !isNaN(d.getTime())
-      ? d.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: event.timeZone })
+      ? (() => { const f = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true, timeZone: event.timeZone }).formatToParts(d); const g = (t: string) => f.find((x) => x.type === t)?.value ?? ""; return `${g("day")} ${g("month")} ${g("year")}, ${g("hour")}:${g("minute")} ${g("dayPeriod").toUpperCase()}`; })()
       : "TBD";
   // Only mentioned when the check-in window differs from the event's own hours
   const admissionOpens = event.admission?.opensAt ? new Date(event.admission.opensAt) : null;
@@ -274,26 +273,18 @@ export default function PublicInvitationPage() {
   const showPass = !cardImageFailed && !eventCancelled && !eventOver && passStatus !== "REVOKED";
 
   return (
-    <main style={themeCssVars(theme)} className="min-h-screen bg-[color:var(--inv-bg)] text-[color:var(--inv-ink)] flex items-center justify-center p-4 sm:p-6 font-sans">
-      <div data-inv-card className={`${showPass ? "max-w-[400px]" : "max-w-lg"} w-full bg-white rounded-3xl border border-[color:var(--inv-line)] overflow-hidden`}>
+    <main style={EMAIL_LOOK_VARS} className="min-h-screen bg-[color:var(--inv-bg)] text-[color:var(--inv-ink)] flex items-center justify-center p-4 sm:p-6 font-sans">
+      <div data-inv-card className="w-full max-w-[640px] bg-white rounded-lg border border-[color:var(--inv-line)] overflow-hidden">
         {!showPass && (
           <>
-        {/* Header: the colours and character of the invitation card the guest was sent */}
-        <div
-          className="px-7 pt-7 pb-8 text-center relative text-[color:var(--inv-on-primary)]"
-          style={{ background: eventCancelled ? "linear-gradient(135deg, #4B4F52 0%, #2B2F33 100%)" : "linear-gradient(135deg, var(--inv-primary) 0%, color-mix(in srgb, var(--inv-primary) 72%, var(--inv-accent)) 100%)", color: eventCancelled ? "#FFFFFF" : undefined }}
-        >
-          <span className="inline-block px-3 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.18em] mb-3 border border-current/30 bg-white/15">
-            {eventCancelled ? "Event cancelled" : "You're invited"}
-          </span>
-          <h1 style={{ fontFamily: "var(--inv-heading)" }} className="mx-auto max-w-[24rem] min-w-0 px-2 text-2xl sm:text-[28px] font-bold leading-tight tracking-tight text-balance [overflow-wrap:anywhere]">{event.title}</h1>
+        {/* Header: a plain headline, as in the invitation email */}
+        <div className="px-6 pt-8 text-center">
+          {eventCancelled && <p className="mb-1 text-sm font-medium text-[#B3261E]">Event cancelled</p>}
+          <h1 className="mx-auto max-w-[30rem] min-w-0 text-2xl sm:text-[28px] font-normal leading-tight text-balance [overflow-wrap:anywhere]">{eventCancelled ? event.title : `You\u2019re invited to ${event.title}`}</h1>
           {event.format && (
-            <p className="text-[11px] opacity-90 font-medium mt-2 uppercase tracking-[0.16em]">
-              {event.format === "VIRTUAL" ? "Online event" : "In person"}
-            </p>
+            <p className="mt-2 text-sm text-[color:var(--inv-ink)]/70">{event.format === "VIRTUAL" ? "Online event" : "In person"}</p>
           )}
         </div>
-        <div aria-hidden className="h-1.5 bg-[color:var(--inv-accent)]" />
 
           </>
         )}
@@ -302,14 +293,18 @@ export default function PublicInvitationPage() {
         {showPass && (
           <>
             {/* the card image carries the event's name visually; this gives the page its heading for screen readers */}
-            <h1 className="sr-only">{event.title}: your invitation</h1>
-            <div className="relative">
+            <h1 className="px-6 pt-8 text-center text-2xl sm:text-[28px] font-normal leading-tight text-balance [overflow-wrap:anywhere]">You&rsquo;re invited to {event.title}</h1>
+            {/* room is kept for the card until it has loaded, so the sections below do not jump down when it appears */}
+            <div className={`relative mx-auto mt-5 w-full max-w-[280px] px-0 ${cardImageLoaded || cardImageFailed ? "" : "min-h-[486px] rounded-lg bg-[color:var(--inv-soft)]"}`}>
               <img
+                ref={(el) => { if (el?.complete && el.naturalWidth > 0 && !cardImageLoaded) setCardImageLoaded(true); }}
+                onLoad={() => setCardImageLoaded(true)}
+                fetchPriority="high"
                 src={invitationService.publicInvitationCardUrl(token)}
                 alt={`${event.title} digital access pass for ${invitee.name}`}
                 onError={() => setCardImageFailed(true)}
                 onClick={() => setCardFullscreen(true)}
-                className="block w-full cursor-zoom-in bg-[color:var(--inv-soft)] object-contain"
+                className="block w-full cursor-zoom-in rounded-lg bg-[color:var(--inv-soft)] object-contain"
               />
             </div>
             {/* the organizer chose cards without a QR: the guest's entry QR is shown here on its own */}
@@ -322,18 +317,12 @@ export default function PublicInvitationPage() {
               </div>
             )}
             {(cardFullscreen || (openedByLink && !linkDismissed)) && <CardFullscreen src={invitationData?.cardShowsQr === false ? invitationService.publicInvitationQrUrl(token) : invitationService.publicInvitationCardUrl(token)} alt={invitationData?.cardShowsQr === false ? `Entry QR code for ${invitee.name}` : `${event.title} digital access pass for ${invitee.name}`} onClose={closeCardFullscreen} />}
-            {/* tear line between the pass and the rest of the ticket */}
-            <div className="relative h-7 bg-white" role="separator" aria-label="Digital access pass">
-              <span aria-hidden className="absolute -left-3.5 top-0 size-7 rounded-full bg-[color:var(--inv-bg)] shadow-[inset_-2px_0_3px_rgba(0,0,0,0.06)]" />
-              <span aria-hidden className="absolute -right-3.5 top-0 size-7 rounded-full bg-[color:var(--inv-bg)] shadow-[inset_2px_0_3px_rgba(0,0,0,0.06)]" />
-              <span aria-hidden className="absolute inset-x-6 top-3.5 border-t-2 border-dashed border-[color:var(--inv-line)]" />
-            </div>
             {/* its own row, so it never covers anything printed on the card */}
-            <div className="px-5 pt-1 sm:px-6">
+            <div className="px-5 pt-3 sm:px-6">
               <button
                 type="button"
                 onClick={() => setCardFullscreen(true)}
-                className="flex w-full items-center justify-center gap-2 rounded-full border-2 border-[color:var(--inv-line)] bg-[color:var(--inv-soft)] px-4 py-2.5 text-sm font-semibold text-[color:var(--inv-accent-text)] transition hover:border-[color:var(--inv-accent)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[color:var(--inv-line)]"
+                className="mx-auto flex w-full max-w-[280px] items-center justify-center gap-2 rounded-full border border-[color:var(--inv-primary)] bg-white px-4 py-2.5 text-sm font-medium text-[color:var(--inv-primary)] transition hover:bg-[color:var(--inv-note)] focus:outline-none focus-visible:ring-4 focus-visible:ring-[color:var(--inv-line)]"
               >
                 <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" /></svg>
                 Full screen to scan
@@ -345,25 +334,34 @@ export default function PublicInvitationPage() {
         {/* Card Content */}
         <div className="space-y-4 p-3.5 min-[400px]:space-y-5 min-[400px]:p-5 sm:p-6">
           {eventCancelled && (
-            <div role="alert" className="rounded-xl border border-[#E0E0E0] bg-[#F4F4F4] p-4 space-y-2 text-sm text-[color:var(--inv-ink)]">
+            <div role="alert" className="flex items-start gap-3 rounded-2xl bg-[color:var(--inv-note)] p-4 text-sm text-[color:var(--inv-ink)]">
+              <span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[color:var(--inv-primary)] text-white"><Ico name="info" className="size-4" stroke={2.2} /></span>
+              <div className="min-w-0 space-y-2">
               <p className="font-semibold">This event has been cancelled and is no longer taking place.</p>
               <p><strong className="font-semibold">Your access pass is no longer valid</strong> and cannot be used for entry. You do not need to do anything.</p>
               {event.cancellation?.reason && <p className="break-words"><span className="font-semibold">Message from the organizer:</span> {event.cancellation.reason}</p>}
               {event.contactNumber && <p>Questions? Contact the host on <a href={`tel:${contactWithCountryCode(event.contactNumber).replace(/[^+\d]/g, "")}`} className="underline">{contactWithCountryCode(event.contactNumber)}</a>.</p>}
+              </div>
             </div>
           )}
 
           {passStatus === "REVOKED" && !eventCancelled && (
-            <div role="alert" className="rounded-xl border border-[#E0E0E0] bg-[#F4F4F4] p-4 space-y-2 text-sm text-[color:var(--inv-ink)]">
+            <div role="alert" className="flex items-start gap-3 rounded-2xl bg-[color:var(--inv-note)] p-4 text-sm text-[color:var(--inv-ink)]">
+              <span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[color:var(--inv-primary)] text-white"><Ico name="info" className="size-4" stroke={2.2} /></span>
+              <div className="min-w-0 space-y-2">
               <p className="font-semibold">Your access pass has been withdrawn.</p>
               <p><strong className="font-semibold">The QR code no longer works for entry.</strong> This page still shows your event details and lets you answer your invitation. If you think this is a mistake, please contact the organizer{event.contactNumber ? <> on <a href={`tel:${contactWithCountryCode(event.contactNumber).replace(/[^+\d]/g, "")}`} className="underline">{contactWithCountryCode(event.contactNumber)}</a></> : null}.</p>
+              </div>
             </div>
           )}
 
           {eventOver && (
-            <div role="status" className="rounded-xl border border-[#E0E0E0] bg-[#F4F4F4] p-4 space-y-2 text-sm text-[color:var(--inv-ink)]">
+            <div role="status" className="flex items-start gap-3 rounded-2xl bg-[color:var(--inv-note)] p-4 text-sm text-[color:var(--inv-ink)]">
+              <span aria-hidden className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[color:var(--inv-primary)] text-white"><Ico name="info" className="size-4" stroke={2.2} /></span>
+              <div className="min-w-0 space-y-2">
               <p className="font-semibold">This event has ended.</p>
               <p>Your access pass is no longer valid for entry.</p>
+              </div>
             </div>
           )}
 
@@ -389,8 +387,8 @@ export default function PublicInvitationPage() {
           {canRespond ? (
           <form id="invitation-respond" onSubmit={handleSubmitRsvp} className="scroll-mt-4 space-y-4">
             <div>
-              <h3 className="text-sm font-bold text-[color:var(--inv-ink)]">Respond to Invitation</h3>
-              <p className="mt-1 text-xs text-slate-500">Choose whether you can attend, then submit your response.</p>
+              <h3 className="text-base font-medium text-[color:var(--inv-ink)]">Respond to Invitation</h3>
+              <p className="mt-1 text-sm text-[#5E5E5E]">Choose whether you can attend, then submit your response.</p>
             </div>
 
             <PopupMessage message={error} />
@@ -406,42 +404,42 @@ export default function PublicInvitationPage() {
                   setDietaryChoices((current) => Object.fromEntries(dietaryPrompts.map((p, i) => [String(i), current[String(i)] || p.options[0] || ""])));
                   setError(null);
                 }}
-                className={`group flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-3 py-3.5 text-sm font-bold transition-all duration-200 active:scale-[0.97] focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-200 ${
+                className={`group flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border px-3 py-3.5 text-sm font-medium transition-all duration-200 active:scale-[0.97] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#D3E3FD] ${
                   selectedRsvp === "ACCEPTED"
-                    ? "border-emerald-600 bg-gradient-to-br from-emerald-500 to-emerald-600 text-white"
-                    : "border-emerald-200 bg-white text-emerald-700 hover:border-emerald-400 hover:bg-emerald-50"
+                    ? "border-[color:var(--inv-primary)] bg-[color:var(--inv-primary)] text-white"
+                    : "border-[color:var(--inv-primary)] bg-white text-[color:var(--inv-primary)] hover:bg-[color:var(--inv-note)]"
                 }`}
               >
-                <span className={`flex size-9 items-center justify-center rounded-full transition-colors ${selectedRsvp === "ACCEPTED" ? "bg-white/25" : "bg-emerald-100 group-hover:bg-emerald-200"}`}>
+                <span className={`flex size-9 items-center justify-center rounded-full transition-colors ${selectedRsvp === "ACCEPTED" ? "bg-white/25" : "bg-[color:var(--inv-note)]"}`}>
                   <Ico name="checkCircle" className="size-[22px]" stroke={2.2} />
                 </span>
                 <span>Accept</span>
-                <span className={`text-[10.5px] font-medium ${selectedRsvp === "ACCEPTED" ? "text-white/85" : "text-emerald-700"}`}>I&apos;ll be there</span>
+                <span className={`text-[10.5px] font-medium ${selectedRsvp === "ACCEPTED" ? "text-white/90" : "text-[color:var(--inv-primary)]"}`}>I&apos;ll be there</span>
               </button>
 
               <button
                 type="button"
                 aria-pressed={selectedRsvp === "DECLINED"}
                 onClick={() => { setSelectedRsvp("DECLINED"); setDietaryChoices({}); setError(null); }}
-                className={`group flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-3 py-3.5 text-sm font-bold transition-all duration-200 active:scale-[0.97] focus:outline-none focus-visible:ring-4 focus-visible:ring-rose-200 ${
+                className={`group flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border px-3 py-3.5 text-sm font-medium transition-all duration-200 active:scale-[0.97] focus:outline-none focus-visible:ring-4 focus-visible:ring-[#D3E3FD] ${
                   selectedRsvp === "DECLINED"
-                    ? "border-rose-600 bg-gradient-to-br from-rose-500 to-rose-600 text-white"
-                    : "border-rose-200 bg-white text-rose-700 hover:!border-rose-500 hover:bg-rose-50"
+                    ? "border-[color:var(--inv-primary)] bg-[color:var(--inv-primary)] text-white"
+                    : "border-[color:var(--inv-primary)] bg-white text-[color:var(--inv-primary)] hover:bg-[color:var(--inv-note)]"
                 }`}
               >
-                <span className={`flex size-9 items-center justify-center rounded-full transition-colors ${selectedRsvp === "DECLINED" ? "bg-white/25" : "bg-rose-100 group-hover:bg-rose-200"}`}>
+                <span className={`flex size-9 items-center justify-center rounded-full transition-colors ${selectedRsvp === "DECLINED" ? "bg-white/25" : "bg-[color:var(--inv-note)]"}`}>
                   <Ico name="xCircle" className="size-[22px]" stroke={2.2} />
                 </span>
                 <span>Decline</span>
-                <span className={`text-[10.5px] font-medium ${selectedRsvp === "DECLINED" ? "text-white/85" : "text-rose-700"}`}>Can&apos;t make it</span>
+                <span className={`text-[10.5px] font-medium ${selectedRsvp === "DECLINED" ? "text-white/90" : "text-[color:var(--inv-primary)]"}`}>Can&apos;t make it</span>
               </button>
             </div>
 
             {selectedRsvp === "ACCEPTED" && dietaryPrompts.length > 0 && (
-              <fieldset className="rounded-xl border border-[color:var(--inv-line)] bg-[color:var(--inv-soft)] p-4 space-y-4">
+              <fieldset className="rounded-2xl bg-[color:var(--inv-soft)] p-4 space-y-4">
                 {dietaryPrompts.map((prompt, index) => (
                   <div key={`${index}-${prompt.title}`} className="space-y-1.5">
-                    <label className="text-xs font-medium text-[color:var(--inv-ink)]">{prompt.title} <span className="text-rose-600">*</span></label>
+                    <label className="text-xs font-medium text-[color:var(--inv-ink)]">{prompt.title} <span className="text-[#B3261E]">*</span></label>
                     <CustomDropdown
                       value={dietaryChoices[String(index)] || ""}
                       onChange={(value) => setDietaryChoices((current) => ({ ...current, [String(index)]: value }))}
@@ -457,7 +455,7 @@ export default function PublicInvitationPage() {
             )}
 
             {selectedRsvp === "ACCEPTED" && event.dietaryPreference?.enabled && dietaryPrompts.length === 0 && (
-              <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              <p className="rounded-2xl bg-[color:var(--inv-note)] p-3 text-sm text-[color:var(--inv-ink)]">
                 Dietary preference is enabled, but the organizer has not configured any options yet.
               </p>
             )}
@@ -465,11 +463,11 @@ export default function PublicInvitationPage() {
             <button
               type="submit"
               disabled={submitting || !selectedRsvp || rsvpSaved}
-              className={`flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full px-5 py-3.5 text-sm font-bold transition-all duration-200 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-[color:var(--inv-line)] disabled:cursor-not-allowed ${
+              className={`flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full px-5 py-3.5 text-base font-medium transition-all duration-200 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-[color:var(--inv-line)] disabled:cursor-not-allowed ${
                 rsvpSaved
-                  ? "border-2 border-emerald-200 bg-emerald-50 text-emerald-700"
+                  ? "border border-[color:var(--inv-primary)] bg-[color:var(--inv-note)] text-[color:var(--inv-primary)]"
                   : !selectedRsvp
-                    ? "border-2 border-dashed border-slate-300 bg-slate-50 text-slate-400"
+                    ? "bg-[color:var(--inv-soft)] text-[#5E5E5E]"
                     : "bg-[color:var(--inv-primary)] text-[color:var(--inv-on-primary)] hover:brightness-95 disabled:opacity-80"
               }`}
             >
@@ -494,15 +492,15 @@ export default function PublicInvitationPage() {
           ) : foodOnly ? (
           <form id="invitation-respond" onSubmit={handleSubmitFood} className="scroll-mt-4 space-y-4">
             <div>
-              <h3 className="text-sm font-bold text-[color:var(--inv-ink)]">Your preferences</h3>
-              <p className="mt-1 text-xs text-slate-500">Please answer the questions below. You can change your answers later from this page.</p>
+              <h3 className="text-base font-medium text-[color:var(--inv-ink)]">Your preferences</h3>
+              <p className="mt-1 text-sm text-[#5E5E5E]">Please answer the questions below. You can change your answers later from this page.</p>
             </div>
             <PopupMessage message={error} />
             <PopupMessage message={submitSuccessMsg && foodSaved ? submitSuccessMsg : null} type="success" />
-            <fieldset className="rounded-xl border border-[color:var(--inv-line)] bg-[color:var(--inv-soft)] p-4 space-y-4">
+            <fieldset className="rounded-2xl bg-[color:var(--inv-soft)] p-4 space-y-4">
               {dietaryPrompts.map((prompt, index) => (
                 <div key={`${index}-${prompt.title}`} className="space-y-1.5">
-                  <label className="text-xs font-medium text-[color:var(--inv-ink)]">{prompt.title} <span className="text-rose-600">*</span></label>
+                  <label className="text-xs font-medium text-[color:var(--inv-ink)]">{prompt.title} <span className="text-[#B3261E]">*</span></label>
                   <CustomDropdown
                     value={foodChoice(index)}
                     onChange={(value) => setDietaryChoices((current) => ({ ...current, [String(index)]: value }))}
@@ -518,8 +516,8 @@ export default function PublicInvitationPage() {
             <button
               type="submit"
               disabled={submitting || foodSaved}
-              className={`flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full px-5 py-3.5 text-sm font-bold transition-all duration-200 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-[color:var(--inv-line)] disabled:cursor-not-allowed ${
-                foodSaved ? "border-2 border-emerald-200 bg-emerald-50 text-emerald-700" : "bg-[color:var(--inv-primary)] text-[color:var(--inv-on-primary)] hover:brightness-95"
+              className={`flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full px-5 py-3.5 text-base font-medium transition-all duration-200 active:scale-[0.98] focus:outline-none focus-visible:ring-4 focus-visible:ring-[color:var(--inv-line)] disabled:cursor-not-allowed ${
+                foodSaved ? "border border-[color:var(--inv-primary)] bg-[color:var(--inv-note)] text-[color:var(--inv-primary)]" : "bg-[color:var(--inv-primary)] text-[color:var(--inv-on-primary)] hover:brightness-95"
               }`}
             >
               {submitting ? (
@@ -532,7 +530,7 @@ export default function PublicInvitationPage() {
             </button>
           </form>
           ) : (
-            <div role="status" className="rounded-xl border border-[color:var(--inv-line)] bg-[color:var(--inv-soft)] p-4 text-sm text-[color:var(--inv-ink)]">
+            <div role="status" className="rounded-2xl bg-[color:var(--inv-soft)] p-4 text-sm text-[color:var(--inv-ink)]">
               {!rsvpEnabled ? "RSVP is not required for this event." : eventCancelled ? "This event has been cancelled." : "The response deadline for this invitation has passed."}
             </div>
           )}

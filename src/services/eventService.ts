@@ -53,6 +53,8 @@ export interface CancellationPreview {
   byChannel: { email: number; whatsapp: number; unknownChannel: number };
   notInvited: number;
   whatsappNoticesAvailable: boolean;
+  /** guests whose card was downloaded (that costs money too) */
+  cardsDownloaded?: number;
 }
 
 export type NoticeCounts = Record<"PENDING" | "SENDING" | "SENT" | "FAILED" | "UNAVAILABLE" | "UNKNOWN", number>;

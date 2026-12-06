@@ -343,6 +343,18 @@ export default function EventSessionsPage() {
     if (editingId) {
       if (copyOn && !copySourceId) { setFormError("Choose the session whose invitees this one keeps."); return; }
       if (uploadedFile && !copyOn && !(await confirm({ title: "Replace this session's list?", message: `Guests of "${sessionName.trim()}" who are not in "${uploadedFileName}" will be taken off this session, and the new guests will be added. People already invited are never removed.`, confirmText: "Replace list", tone: "danger" }))) return;
+      // Guests who were already invited are not told about a change by themselves: say so before saving it
+      const before: any = sessions.find((x: any) => (x._id || x.id) === editingId);
+      const sameInstant = (a?: string, b?: string) => !!a && !!b && new Date(a).getTime() === new Date(b).getTime();
+      const timeOrNameChanged = before && (before.name !== sessionName.trim() || !sameInstant(before.schedule?.start, startTime) || !sameInstant(before.schedule?.end, endTime));
+      if (timeOrNameChanged) {
+        const impact = await sessionService.deletionImpact(editingId).then((r) => r.data).catch(() => undefined);
+        if (impact && impact.contacted > 0 && !(await confirm({
+          title: "Guests were already invited",
+          message: `${impact.contacted} guest${impact.contacted === 1 ? " has" : "s have"} already been invited, answered or had a card downloaded for this session. They will not be told about the new name or time automatically. After saving, use Resend Invitation on the Invitees page so they see the change.`,
+          confirmText: "Save anyway", cancelText: "Go back", cancelButton: true,
+        }))) return;
+      }
       try {
         const res = await sessionService.updateSession(editingId, {
           name: sessionName.trim(),
@@ -424,7 +436,26 @@ export default function EventSessionsPage() {
   };
 
   const handleDeleteSession = async (sessionId: string, name?: string) => {
-    if (!(await confirm({ title: "Delete session?", message: `"${name || "This session"}" will be removed from the event and from every guest's access. This cannot be undone.`, confirmText: "Delete Session", tone: "danger" }))) return;
+    const label = name || "This session";
+    // Tell the organizer what will happen before anything does
+    let impact: Awaited<ReturnType<typeof sessionService.deletionImpact>>["data"] | undefined;
+    try { impact = (await sessionService.deletionImpact(sessionId)).data; } catch { /* the server refuses or accepts the delete itself */ }
+    if (impact?.checkIns) {
+      await confirm({ title: "This session cannot be deleted", message: `Guests have already checked in to "${label}". Its attendance history is kept, so the session stays.`, confirmText: "Got it", cancelButton: false, icon: "info" });
+      return;
+    }
+    if (impact?.blocked) {
+      const cards = impact.cardsDownloaded > 0 ? ` (${impact.cardsDownloaded} card${impact.cardsDownloaded === 1 ? "" : "s"} downloaded)` : "";
+      await confirm({
+        title: "This session cannot be deleted",
+        message: `${impact.contacted} guest${impact.contacted === 1 ? " has" : "s have"} already been invited, answered or had a card downloaded for "${label}"${cards}. They were told about it and are part of your billing, so deleting it would break their passes and lose what you paid for. You can rename it or change its time instead.`,
+        confirmText: "Got it", cancelButton: false, icon: "info",
+      });
+      return;
+    }
+    const goes = impact?.removed ? ` ${impact.removed} guest${impact.removed === 1 ? " who is" : "s who are"} only in this session will be removed from the event too (they were never invited).` : "";
+    const stays = impact?.kept ? ` ${impact.kept} guest${impact.kept === 1 ? " is also in another session and only loses" : "s are also in other sessions and only lose"} this one.` : "";
+    if (!(await confirm({ title: "Delete session?", message: `"${label}" will be removed from the event and from every guest's access.${goes}${stays} This cannot be undone.`, confirmText: "Delete Session", tone: "danger" }))) return;
     try {
       const res = await sessionService.deleteSession(sessionId);
       if (res.success) {

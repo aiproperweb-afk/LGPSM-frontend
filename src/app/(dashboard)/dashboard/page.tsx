@@ -9,6 +9,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { formatDate } from "@/utils/dateTime";
 import { eventService } from "@/services/eventService";
 import { reportService } from "@/services/reportService";
 import { userService } from "@/services/userService";
@@ -120,7 +121,7 @@ function Donut({ invitees, attendees }: { invitees: number; attendees: number })
 const compactMoney = (amount: number) => formatMoney(amount, { compact: true, maxFractionDigits: 1 });
 const fullMoney = (amount: number) => formatMoney(amount, { maxFractionDigits: 0 });
 const sameMonth = (iso?: string) => { if (!iso) return false; const d = new Date(iso), n = new Date(); return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth(); };
-const shortDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—");
+const shortDate = (iso?: string) => (iso ? formatDate(iso) : "—");
 
 export default function DashboardPage() {
   const { user } = useAuth();

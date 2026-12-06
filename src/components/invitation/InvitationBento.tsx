@@ -32,11 +32,11 @@ interface Step { icon: IconName; title: string; detail: string; done: boolean; h
 function Chip({ name, tone = "primary" }: { name: IconName; tone?: "primary" | "accent" | "soft" }) {
   const cls = tone === "primary" ? "bg-[color:var(--inv-primary)] text-[color:var(--inv-on-primary)]"
     : tone === "accent" ? "bg-[color:var(--inv-accent)] text-white"
-    : "bg-[color:var(--inv-soft)] text-[color:var(--inv-accent-text)]";
+    : "bg-[color:var(--inv-note)] text-[color:var(--inv-accent-text)]";
   return <span className={`flex size-10 shrink-0 items-center justify-center rounded-full ${cls}`}><Ico name={name} /></span>;
 }
 
-const tile = "rounded-[26px] border border-[color:var(--inv-line)] bg-white p-4";
+const tile = "rounded-2xl bg-[color:var(--inv-soft)] p-4";
 
 export default function InvitationBento({ event, invitee, state, closesAt, formatDateTime, locationText, addressDetails, admissionNote, startDate, endDate, foodQuestions, foodDone }: Props) {
   const tel = event.contactNumber ? contactWithCountryCode(event.contactNumber) : "";
@@ -96,57 +96,57 @@ export default function InvitationBento({ event, invitee, state, closesAt, forma
   return (
     <div className="space-y-3">
       {/* Guest, with the RSVP status on its own line */}
-      <div className="rounded-[28px] border border-[color:var(--inv-line)] bg-gradient-to-r from-[color:var(--inv-soft)] to-white p-3">
+      <div className="rounded-2xl bg-[color:var(--inv-note)] p-4">
         <div className="flex min-w-0 items-center gap-3">
-          <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[color:var(--inv-primary)] text-lg font-bold text-[color:var(--inv-on-primary)]">{(invitee.name || "?").trim().charAt(0).toUpperCase()}</span>
+          <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[color:var(--inv-primary)] text-white"><Ico name="info" className="size-5" stroke={2.2} /></span>
           <div className="min-w-0">
             <TileLabel hint={<InfoHint title="Your digital access pass">This page is your invitation. The card above carries a QR code made just for you; it is what the host scans to let you in.</InfoHint>}>Invited guest</TileLabel>
-            <h2 className="break-words text-base font-bold leading-snug text-[color:var(--inv-ink)]">{invitee.name}</h2>
+            <h2 className="break-words text-base font-medium leading-snug text-[color:var(--inv-ink)]">{invitee.name}</h2>
           </div>
         </div>
-        <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-[color:var(--inv-line)] pt-2.5">
+        <div className="mt-3 flex items-center justify-between gap-3 border-t-2 border-white pt-3">
           <TileLabel hint={<InfoHint title="RSVP status">RSVP means “please reply”. <b>Pending</b>: the host has not heard from you yet. <b>Accepted</b> or <b>Declined</b>: your answer is saved, and you can change it until replies close.</InfoHint>}>RSVP status</TileLabel>
           {!state.rsvpEnabled ? (
-            <span className="text-xs font-semibold text-slate-400" aria-label="RSVP not requested">Not needed</span>
+            <span className="text-xs font-semibold text-[#5E5E5E]" aria-label="RSVP not requested">Not needed</span>
           ) : invitee.rsvpStatus === "ACCEPTED" ? (
-            <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">ACCEPTED</span>
+            <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-medium text-[color:var(--inv-primary)]">ACCEPTED</span>
           ) : declined ? (
-            <span className="inline-flex items-center rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-700">DECLINED</span>
+            <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-medium text-[#B3261E]">DECLINED</span>
           ) : (
-            <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-700">PENDING</span>
+            <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-medium text-[#5E5E5E]">PENDING</span>
           )}
         </div>
       </div>
 
       {/* What to do (with the guide) */}
       {steps.length > 0 && (
-        <section aria-labelledby="inv-todo" className="relative overflow-hidden rounded-[28px] border border-[color:var(--inv-line)] bg-gradient-to-br from-[color:var(--inv-soft)] via-white to-white p-3 min-[400px]:rounded-[32px] min-[400px]:p-4">
+        <section aria-labelledby="inv-todo" className="relative overflow-hidden rounded-2xl bg-[color:var(--inv-soft)] p-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h3 id="inv-todo" className="flex items-center gap-1.5 text-sm font-bold text-[color:var(--inv-ink)]">
+              <h3 id="inv-todo" className="flex items-center gap-1.5 text-base font-medium text-[color:var(--inv-ink)]">
                 What you need to do
                
               </h3>
-              <p className="mt-0.5 text-xs text-slate-500">{steps.filter((s) => !s.done && s.href).length ? "A couple of quick things before the day." : "Nothing left to do before the day."}</p>
+              <p className="mt-0.5 text-sm text-[#5E5E5E]">{steps.filter((s) => !s.done && s.href).length ? "A couple of quick things before the day." : "Nothing left to do before the day."}</p>
             </div>
           </div>
           <ol className="mt-3 space-y-2">
             {steps.map((s, i) => {
               const inner = (
                 <>
-                  <span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${s.done ? "bg-emerald-500 text-white" : "bg-white text-[color:var(--inv-accent-text)] ring-1 ring-[color:var(--inv-line)]"}`}>
+                  <span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${s.done ? "bg-[color:var(--inv-primary)] text-white" : "bg-[color:var(--inv-note)] text-[color:var(--inv-accent-text)]"}`}>
                     {s.done
                       ? <svg aria-hidden className="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"><path d={"M5 13l4 4L19 7"} style={{ strokeDasharray: 24, strokeDashoffset: 0 }} /></svg>
                       : <Ico name={s.icon} />}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-semibold leading-snug text-[color:var(--inv-ink)]"><span className="mr-1 text-[color:var(--inv-accent-text)]">{i + 1}.</span>{s.title}</span>
-                    <span className="block text-[11.5px] leading-snug text-slate-500">{s.detail}</span>
+                    <span className="block text-xs leading-snug text-[#5E5E5E]">{s.detail}</span>
                   </span>
                   {s.href && !s.done && <span aria-hidden className="text-[color:var(--inv-accent-text)]"><Ico name="reply" className="size-4 rotate-[-90deg]" /></span>}
                 </>
               );
-              const cls = "flex items-center gap-3 rounded-3xl border border-[color:var(--inv-line)] bg-white/80 py-2 pl-2 pr-3";
+              const cls = "flex items-center gap-3 rounded-2xl bg-white py-2 pl-2 pr-3";
               return (
                 <li key={s.title}>
                   {s.href && !s.done
@@ -164,10 +164,10 @@ export default function InvitationBento({ event, invitee, state, closesAt, forma
       )}
 
       {event.description && (
-        <div className="flex items-start gap-3 rounded-md border border-[color:var(--inv-line)] bg-[color:var(--inv-soft)] p-3.5">
-          <span aria-hidden className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-[color:var(--inv-accent)] text-white"><Ico name="info" className="size-4" stroke={2.2} /></span>
+        <div className="flex items-start gap-3 rounded-2xl bg-[color:var(--inv-note)] p-4">
+          <span aria-hidden className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-[color:var(--inv-primary)] text-white"><Ico name="info" className="size-4" stroke={2.2} /></span>
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[color:var(--inv-accent-text)]">About this event</p>
+            <p className="text-xs font-medium text-[color:var(--inv-accent-text)]">About this event</p>
             <p className="mt-0.5 break-words whitespace-pre-line text-sm leading-relaxed text-[color:var(--inv-ink)]/85">{event.description}</p>
           </div>
         </div>
@@ -176,7 +176,7 @@ export default function InvitationBento({ event, invitee, state, closesAt, forma
       {/* Bento: when and where, host and contact */}
       <div className="grid grid-cols-2 gap-3">
         {event.schedule && (
-          <div className="col-span-2 flex items-center gap-4 overflow-hidden rounded-l-[48px] rounded-r-[26px] border border-[color:var(--inv-line)] bg-white py-4 pl-3 pr-4">
+          <div className="col-span-2 flex items-center gap-4 overflow-hidden rounded-2xl bg-[color:var(--inv-soft)] py-4 pl-4 pr-4">
             <span aria-hidden className="flex size-[68px] shrink-0 flex-col items-center justify-center rounded-full bg-[color:var(--inv-primary)] leading-none text-[color:var(--inv-on-primary)]">
               {validStart ? (<><span className="text-[10px] font-bold tracking-widest">{month}</span><span className="mt-0.5 text-[26px] font-extrabold">{day}</span></>) : <Ico name="calendar" className="size-7" />}
             </span>
@@ -210,7 +210,7 @@ export default function InvitationBento({ event, invitee, state, closesAt, forma
         )}
 
         {event.organizerName && (
-          <div className={`${tel ? "" : "col-span-2"} flex flex-col gap-2 rounded-b-xl rounded-t-[26px] border border-[color:var(--inv-line)] bg-white p-4`}>
+          <div className={`${tel ? "" : "col-span-2"} flex flex-col gap-2 rounded-2xl bg-[color:var(--inv-soft)] p-4`}>
             <Chip name="building" tone="soft" />
             <div className="min-w-0">
               <TileLabel>Hosted by</TileLabel>
@@ -220,7 +220,7 @@ export default function InvitationBento({ event, invitee, state, closesAt, forma
         )}
 
         {tel && (
-          <a href={`tel:${tel.replace(/[^+\d]/g, "")}`} className={`${event.organizerName ? "" : "col-span-2"} group flex flex-col gap-2 rounded-b-xl rounded-t-[26px] border border-[color:var(--inv-line)] bg-white p-4 transition hover:border-[color:var(--inv-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--inv-accent)]`}>
+          <a href={`tel:${tel.replace(/[^+\d]/g, "")}`} className={`${event.organizerName ? "" : "col-span-2"} group flex flex-col gap-2 rounded-2xl bg-[color:var(--inv-soft)] p-4 transition hover:border-[color:var(--inv-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--inv-accent)]`}>
             <Chip name="phone" tone="soft" />
             <div className="min-w-0">
               <TileLabel>Contact</TileLabel>
@@ -231,18 +231,18 @@ export default function InvitationBento({ event, invitee, state, closesAt, forma
       </div>
 
       {!!event.sessions?.length && (
-        <section aria-labelledby="invitation-sessions-title" className="overflow-hidden rounded-[26px] border border-[color:var(--inv-line)] bg-white">
-          <h3 id="invitation-sessions-title" className="flex items-center gap-2 bg-[color:var(--inv-primary)] px-4 py-2.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[color:var(--inv-on-primary)]">
+        <section aria-labelledby="invitation-sessions-title" className="overflow-hidden rounded-2xl bg-[color:var(--inv-soft)]">
+          <h3 id="invitation-sessions-title" className="flex items-center gap-2 bg-[color:var(--inv-primary)] px-4 py-2.5 text-sm font-medium text-[color:var(--inv-on-primary)]">
             <Ico name="sessions" className="size-4" /> Your event sessions
           </h3>
           <ul className="px-4 py-3">
             {event.sessions.map((session, index) => (
               <li key={`${session.name}-${session.start || index}`} className="relative flex gap-3 pb-3 text-sm last:pb-0">
                 {index < event.sessions!.length - 1 && <span aria-hidden className="absolute left-[7px] top-4 h-full w-0.5 rounded-full bg-[color:var(--inv-line)]" />}
-                <span aria-hidden className="relative mt-1 size-4 shrink-0 rounded-full bg-[color:var(--inv-accent)] ring-4 ring-[color:var(--inv-soft)]" />
+                <span aria-hidden className="relative mt-1 size-4 shrink-0 rounded-full bg-[color:var(--inv-accent)] ring-4 ring-white" />
                 <span className="min-w-0">
                   <span className="block break-words font-semibold text-[color:var(--inv-ink)]">{session.name}</span>
-                  <span className="block text-xs font-medium text-slate-600">
+                  <span className="block text-xs font-medium text-[#5E5E5E]">
                     {session.start ? formatDateTime(new Date(session.start)) : "Time TBD"}
                     {session.end ? ` – ${formatDateTime(new Date(session.end))}` : ""}
                   </span>

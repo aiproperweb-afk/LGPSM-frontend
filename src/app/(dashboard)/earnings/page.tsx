@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDate } from "@/utils/dateTime";
 import { csvRow, csvBlob } from "@/utils/csv";
 import PopupMessage from "@/components/common/PopupMessage";
 import PageHeader from "@/components/common/PageHeader";
@@ -75,7 +76,8 @@ export default function EarningsPage() {
       id: `evt_${ev.eventId}`,
       eventName: ev.eventName,
       organizer: ev.organizerName || "Organizer",
-      dateOfPayment: "—",
+      dateOfPayment: ev.lastPaidAt ? formatDate(ev.lastPaidAt) : "—",
+      paidAt: ev.lastPaidAt ?? null,
       invites: ev.invitesSent,
       rate: ev.ratePerInvitee,
       rates: ev.rates ?? undefined,
@@ -161,7 +163,7 @@ export default function EarningsPage() {
         <p className="text-[11px] text-gray-500 font-medium -mt-2">
           Amounts are what each event&apos;s guests actually received, at that event&apos;s prices, before GST. An event with nothing sent yet follows the
           current prices; once invitations go out it keeps the prices they were sent at. An organizer with prices of their own is charged those.
-          These are amounts due, not payments: online payments are not configured.
+          The Date of Payment is when the organizer last paid for that event online; “—” means nothing has been paid yet.
         </p>
 
         <PopupMessage message={loadError} onClose={() => setLoadError(null)} />

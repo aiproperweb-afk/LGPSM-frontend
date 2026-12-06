@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { isEditableCmsSlug } from "@/components/cms/initialData";
 import { cmsService } from "@/services/cmsService";
+import { formatDateTime } from "@/utils/dateTime";
 import type { CmsPageSummary } from "@/components/cms/types";
 
 export default function PagesListing() {
@@ -38,7 +39,7 @@ export default function PagesListing() {
                 <th scope="row" className="px-4 py-3 font-medium">{page.name}</th>
                 <td className="px-4 py-3"><code>{page.route}</code></td>
                 <td className="px-4 py-3">{page.status === "PUBLISHED" ? "Published" : page.publishedAt ? "Published with draft" : "Draft"}</td>
-                <td className="px-4 py-3">{page.updatedAt ? <time dateTime={page.updatedAt}>{new Date(page.updatedAt).toLocaleString()}</time> : "Unavailable"}</td>
+                <td className="px-4 py-3">{page.updatedAt ? <time dateTime={page.updatedAt}>{formatDateTime(page.updatedAt)}</time> : "Unavailable"}</td>
                 <td className="px-4 py-3"><div className="flex gap-4 font-semibold text-blue-700">
                   <Link href={`/admin/pages/${encodeURIComponent(page.slug)}/edit`}>Edit</Link>
                   {page.publishedAt && <Link href={page.route}>View live page</Link>}

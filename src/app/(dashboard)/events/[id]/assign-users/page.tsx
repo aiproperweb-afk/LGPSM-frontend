@@ -1,5 +1,6 @@
 "use client";
 
+import { searchMatches } from "@/utils/searchMatch";
 import { filterPrimaryButtonClass, filterSecondaryButtonClass } from "@/components/common/filterButtons";
 import AlertIcon from "@/components/common/AlertIcon";
 import { isEventOver } from "@/utils/eventUtils";
@@ -20,6 +21,7 @@ import EventSubNav, { notifyDbUpdate } from "@/components/EventSubNav";
 import SessionScopePicker from "@/components/common/SessionScopePicker";
 import PageHeader from "@/components/common/PageHeader";
 import { scopeForSession, sessionsToSave } from "@/utils/assignScope";
+import { formatPhoneNumber } from "@/utils/eventUtils";
 import { getAssignedCountText, SystemUserRow, filterSystemUsers, USERS_ON_EVENT, ALL_SYSTEM_USERS } from "@/utils/systemUserRows";
 import { useAlert } from "@/context/AlertContext";
 import { TableSkeleton } from "@/components/common/Skeleton";
@@ -370,9 +372,7 @@ export default function EventAssignUsersPage() {
     if (filters.activity === "UPCOMING" && upcomingOf(u) === 0) return false;
     if (filters.activity === "PAST" && pastOf(u) === 0) return false;
     return (
-      u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.phone.includes(searchQuery)
+      searchMatches(searchQuery, [u.name, u.email, u.phone])
     );
   }).sort((a, b) => {
     switch (filters.sort) {
@@ -599,9 +599,6 @@ export default function EventAssignUsersPage() {
 
                       <td className="py-4 px-4 font-medium text-gray-900">
                         <div>{u.name}</div>
-                        <span className="text-[10px] font-mono text-[#1F65FF] bg-[#1F65FF]/10 px-1.5 py-0.5 rounded">
-                          SYSTEM_USER
-                        </span>
                         {/* Same three states as the mobile app: already on this event (green), clashes with it (red, with the clashing events), or available */}
                         {(() => {
                           const clashes = otherEvents.filter((o) => o.overlaps);
@@ -708,7 +705,7 @@ export default function EventAssignUsersPage() {
                       </td>
 
                       <td className="py-4 px-4 text-gray-600">{u.email}</td>
-                      <td className="py-4 px-4 text-gray-600">{u.phone}</td>
+                      <td className="py-4 px-4 text-gray-600">{u.phone === "--" ? u.phone : formatPhoneNumber(u.phone) || u.phone}</td>
 
                       <td className="py-4 px-4 text-right">
                         {(() => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { searchMatches } from "@/utils/searchMatch";
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -117,7 +118,7 @@ function AllInvitees() {
   const foodTitle = foodTitles.includes(foodView) ? foodView : foodTitles[0] || "";
   const extra = additionalColumns(data?.event?.cardInfo);
   const term = search.trim().toLowerCase();
-  const matching = guests.filter((g) => !term || [g.name, g.email, g.mobile, g.companyName].some((v) => (v || "").toLowerCase().includes(term)));
+  const matching = guests.filter((g) => searchMatches(term, [g.name, g.email, g.mobile, g.companyName]));
   const { current, totalPages, rows } = paginate(matching, page, PAGE_SIZE);
   const sessionsOf = (g: Guest) => {
     const names = sessions.filter((s) => allowedIn(g, s)).map((s) => s.name);

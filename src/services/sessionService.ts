@@ -79,6 +79,11 @@ export const sessionService = {
    * Delete / deactivate session
    * DELETE /api/v1/sessions/:sessionId
    */
+  /** What deleting would do: how many guests go with the session, how many only lose it, and whether it is refused (guests already contacted) */
+  async deletionImpact(sessionId: string): Promise<ApiResponse<{ sessionName: string; checkIns: number; contacted: number; cardsDownloaded: number; removed: number; kept: number; blocked: boolean }>> {
+    return apiClient(`/api/v1/sessions/${sessionId}/deletion-impact`, { method: "GET" }, true);
+  },
+
   async deleteSession(sessionId: string): Promise<ApiResponse> {
     return apiClient(`/api/v1/sessions/${sessionId}`, {
       method: "DELETE",

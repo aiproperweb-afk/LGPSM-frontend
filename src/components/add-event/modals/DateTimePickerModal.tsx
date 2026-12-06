@@ -57,15 +57,16 @@ interface TimeStepperProps {
   minuteIdx: number; // 0–59
   ampmIdx: number;   // 0=AM 1=PM
   onHour: (i: number) => void;
+  onHourStep: (delta: 1 | -1) => void;
   onMinute: (i: number) => void;
   onAmpm: (i: number) => void;
 }
 
-function TimeStepper({ hourIdx, minuteIdx, ampmIdx, onHour, onMinute, onAmpm }: TimeStepperProps) {
+function TimeStepper({ hourIdx, minuteIdx, ampmIdx, onHourStep, onMinute, onAmpm }: TimeStepperProps) {
   const wrap = (i: number, n: number) => ((i % n) + n) % n;
   return (
     <div className="flex items-center justify-center gap-1.5">
-      <StepColumn label="hour" value={HOURS[hourIdx]} onUp={() => onHour(wrap(hourIdx + 1, 12))} onDown={() => onHour(wrap(hourIdx - 1, 12))} />
+      <StepColumn label="hour" value={HOURS[hourIdx]} onUp={() => onHourStep(1)} onDown={() => onHourStep(-1)} />
       <span className="text-lg font-bold text-gray-500" aria-hidden>:</span>
       <StepColumn label="minute" value={MINUTES[minuteIdx]} onUp={() => onMinute(wrap(minuteIdx + 1, 60))} onDown={() => onMinute(wrap(minuteIdx - 1, 60))} />
       <StepColumn label="AM or PM" value={AMPM[ampmIdx]} onUp={() => onAmpm(ampmIdx === 0 ? 1 : 0)} onDown={() => onAmpm(ampmIdx === 0 ? 1 : 0)} />
@@ -95,6 +96,17 @@ export default function DateTimePickerModal({ isOpen, onClose, onSave, value, ti
   const [hourIdx,   setHourIdx]   = useState(() => initH12 - 1);          // 0–11
   const [minuteIdx, setMinuteIdx] = useState(() => initial.getMinutes());  // 0–59
   const [ampmIdx,   setAmpmIdx]   = useState(() => (initH >= 12 ? 1 : 0));// 0=AM 1=PM
+
+  // The hour arrows move through the day like a clock: 11 AM -> 12 PM -> 1 PM, and 12 AM -> 11 PM going back
+  const stepHour = (delta: 1 | -1) => {
+    const h24 = ((ampmIdx === 1 ? 12 : 0) + (hourIdx + 1) % 12 + delta + 24) % 24;
+    setHourIdx((h24 % 12 || 12) - 1);
+    setAmpmIdx(h24 >= 12 ? 1 : 0);
+  };
+
+  // Days before today cannot be picked (unless the saved value is itself earlier: then nothing earlier than it)
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const minDate = new Date(Math.min(todayStart.getTime(), new Date(initial.getFullYear(), initial.getMonth(), initial.getDate()).getTime()));
 
   useEffect(() => {
     if (isOpen && overlayRef.current && modalRef.current) {
@@ -150,14 +162,17 @@ export default function DateTimePickerModal({ isOpen, onClose, onSave, value, ti
   }
   for (let day = 1; day <= daysInMonth; day++) {
     const isSelected = day === Math.min(selectedDay, daysInMonth);
+    const isPast = new Date(currentYear, currentMonth, day) < minDate;
     calendarCells.push(
       <button
         key={`curr-${day}`}
         type="button"
+        disabled={isPast}
         onClick={() => setSelectedDay(day)}
         aria-pressed={isSelected}
-        className={`mx-auto flex items-center justify-center text-[13px] font-semibold cursor-pointer transition-colors py-1.5 ${
-          isSelected ? "text-[#2563EB] border-b-2 border-[#2563EB]" : "hover:text-[#1A56DB] text-gray-900"
+        aria-label={isPast ? `${day} ${MONTH_NAMES[currentMonth]} (already passed)` : undefined}
+        className={`mx-auto flex items-center justify-center text-[13px] font-semibold transition-colors py-1.5 ${
+          isPast ? "text-gray-300 cursor-not-allowed" : isSelected ? "text-[#2563EB] border-b-2 border-[#2563EB] cursor-pointer" : "hover:text-[#1A56DB] text-gray-900 cursor-pointer"
         }`}
       >
         {day < 10 ? `0${day}` : day}
@@ -208,7 +223,7 @@ export default function DateTimePickerModal({ isOpen, onClose, onSave, value, ti
             {/* Time: hour, minute and AM/PM, each with its own up and down buttons */}
             <div className="flex-1 flex items-center justify-center bg-[#F3F4F7] rounded-lg border border-[#E5E7EB] px-2 py-4">
               <TimeStepper
-                hourIdx={hourIdx}   onHour={setHourIdx}
+                hourIdx={hourIdx}   onHour={setHourIdx} onHourStep={stepHour}
                 minuteIdx={minuteIdx} onMinute={setMinuteIdx}
                 ampmIdx={ampmIdx}   onAmpm={setAmpmIdx}
               />

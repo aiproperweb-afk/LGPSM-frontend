@@ -1,5 +1,6 @@
 "use client";
 
+import { searchMatches } from "@/utils/searchMatch";
 import ListControls, { addButtonClass } from "@/components/common/ListControls";
 import PageHeader from "@/components/common/PageHeader";
 import React, { useState, useEffect } from "react";
@@ -107,10 +108,7 @@ export default function AllOrganizersPage() {
 
   const filteredOrganizers = organizers.filter(
     (o) =>
-      o.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.accountName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      o.phone.includes(searchQuery)
+      searchMatches(searchQuery, [o.name, o.accountName, o.email, o.phone])
   );
   // The list used to show fixed "1 2 … 9 10" buttons that did nothing; it now really pages, 10 organizers at a time
   const PAGE_SIZE = 10;

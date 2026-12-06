@@ -1,7 +1,7 @@
 "use client";
 
 import { FOOD_TITLE_MAX_LENGTH, FOOD_OPTION_MAX_LENGTH } from "@/utils/eventLimits.mjs";
-import { CARD_DISPLAY_DEFAULTS, CARD_DISPLAY_OPTIONS, CARD_INFO_OPTIONS, CUSTOM_DETAIL, EMPLOYEE_ID, EMPLOYEE_ID_LABEL, customFieldFor, customShowKey, customTitleKey, detailKind, isCustomDetail, type CardInfo, type CardInfoField } from "./eventDraft";
+import { findFoodDuplicate, CARD_DISPLAY_DEFAULTS, CARD_DISPLAY_OPTIONS, CARD_INFO_OPTIONS, CUSTOM_DETAIL, EMPLOYEE_ID, EMPLOYEE_ID_LABEL, customFieldFor, customShowKey, customTitleKey, detailKind, isCustomDetail, type CardInfo, type CardInfoField } from "./eventDraft";
 import PopupMessage from "@/components/common/PopupMessage";
 import CustomDropdown from "@/components/common/CustomDropdown";
 import { isPrintOnly } from "./eventDraft";
@@ -252,7 +252,10 @@ export default function Step2Settings({ draft, onChange, errors, features, sampl
                       Question {catIdx + 1} title
                     </label>
                     {categories.length > 1 && (
-                      <button type="button" onClick={() => setCategories(categories.filter((c) => c.id !== category.id))} className="text-sm font-medium text-rose-600 hover:underline cursor-pointer">
+                      <button type="button" onClick={async () => {
+                        const ok = await confirm({ title: "Remove this question?", message: `"${category.title.trim() || "Dietary Preference"}" and its ${category.options.filter((o) => o.trim()).length} option(s) will be removed from the form guests see.`, confirmText: "Remove question", cancelText: "Keep it", cancelButton: true });
+                        if (ok) setCategories(categories.filter((c) => c.id !== category.id));
+                      }} className="text-sm font-medium text-rose-600 hover:underline cursor-pointer">
                         Remove question
                       </button>
                     )}
@@ -314,6 +317,7 @@ export default function Step2Settings({ draft, onChange, errors, features, sampl
               </button>
             </div>
           )}
+          {draft.dietaryEnabled && !errors.dietaryPreference && findFoodDuplicate(categories) && <p className="text-xs font-medium text-amber-700" role="status">{findFoodDuplicate(categories)}</p>}
           {errors.dietaryPreference && <p className="text-xs font-medium text-rose-600" role="alert">{errors.dietaryPreference}</p>}
         </div>
       )}

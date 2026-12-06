@@ -32,12 +32,12 @@ test("nothing, nonsense and impossible dates give the fallback, never 'Invalid D
 test("day and month, and date with time", () => {
   withTz("Asia/Kolkata", () => {
     assert.equal(formatDayMonth("2026-11-12T10:00:00.000Z"), "12 Nov");
-    assert.equal(formatDateAndTime("2026-11-12T04:12:00.000Z"), "12 Nov 2026 | 09:42 am");
+    assert.equal(formatDateAndTime("2026-11-12T04:12:00.000Z"), "12 Nov 2026, 09:42 AM");
   });
 });
 test("the two shared formatters keep their format", () => {
   withTz("Asia/Kolkata", () => {
-    assert.match(formatDateTime("2026-09-26T05:00:00.000Z"), /^26 Sept? 2026, 10:30 (am|AM)$/i);
-    assert.equal(formatCompactDateTime("2026-12-25T05:30:00.000Z"), "25/12/26 11:00 AM");
+    assert.match(formatDateTime("2026-09-26T05:00:00.000Z"), /^26 Sep 2026, 10:30 AM$/);
+    assert.equal(formatCompactDateTime("2026-12-25T05:30:00.000Z"), "25 Dec 2026, 11:00 AM");
   });
 });

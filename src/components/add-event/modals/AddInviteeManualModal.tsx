@@ -126,7 +126,8 @@ export default function AddInviteeManualModal({
       (emailKey && item.email?.trim().toLowerCase() === emailKey) ||
       (phoneKey && item.mobile?.replace(/\D/g, "") === phoneKey)
     );
-    if (existing) {
+    // With a session chosen the server decides: the same person can be added to another session, but not twice to the same one
+    if (existing && !sessionId) {
       setError(`This contact is already on the event invitee list as ${existing.name}. Edit that invitee instead of adding a duplicate.`);
       return;
     }

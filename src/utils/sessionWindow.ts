@@ -6,7 +6,10 @@ const parseIso = (value: string | null | undefined): Date | null => {
 };
 const formatDateTime = (value: string | null | undefined, fallback = ""): string => {
   const date = parseIso(value);
-  return date ? date.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true }) : fallback;
+  if (!date) return fallback;
+  const h = date.getHours();
+  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][date.getMonth()];
+  return `${String(date.getDate()).padStart(2, "0")} ${month} ${date.getFullYear()}, ${String(h % 12 || 12).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
 };
 
 /**

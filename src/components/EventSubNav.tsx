@@ -1,5 +1,6 @@
 "use client";
 
+import HorizontalScroll from "@/components/common/HorizontalScroll";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { eventService } from "@/services/eventService";
@@ -191,11 +192,14 @@ export default function EventSubNav({
   ];
 
   return (
-    <div className="flex items-center gap-2 border-b border-gray-200 pb-1 text-xs font-semibold overflow-x-auto">
+    <HorizontalScroll>
+    <div className="flex items-center gap-2 border-b border-gray-200 pb-1 text-xs font-semibold w-max min-w-full">
       {tabs.map((tab) => (
         <Link
           key={tab.id}
           href={tab.href}
+          // on a phone the chosen tab may sit past the edge: bring it into view
+          ref={(el) => { if (el && shownTab === tab.id) el.scrollIntoView({ block: "nearest", inline: "nearest" }); }}
           prefetch
           // Clicking the tab that is already shown (or already loading) must not queue another navigation
           onClick={(e) => {
@@ -218,5 +222,6 @@ export default function EventSubNav({
         </Link>
       ))}
     </div>
+    </HorizontalScroll>
   );
 }

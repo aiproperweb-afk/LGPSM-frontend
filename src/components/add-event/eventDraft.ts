@@ -82,6 +82,25 @@ export const CUSTOM_DETAIL = "CUSTOM";
 export const EMPLOYEE_ID = "EMPLOYEE_ID";
 export const EMPLOYEE_ID_LABEL = "Employee ID";
 export type DetailKind = "INVITEE_NAME" | "COMPANY_NAME" | "EMPLOYEE_ID" | "CUSTOM";
+/** The same question twice, or the same option twice inside one question (ignoring capitals and extra spaces); returns a message or null. */
+export function findFoodDuplicate(categories: { title: string; options: string[] }[]): string | null {
+  const norm = (t: string) => t.trim().replace(/\s+/g, " ").toLowerCase();
+  const titles = new Set<string>();
+  for (const c of categories) {
+    const t = norm(c.title) || "dietary preference";
+    if (titles.has(t)) return `The question "${c.title.trim() || "Dietary Preference"}" is added twice. Give each question a different title.`;
+    titles.add(t);
+    const seen = new Set<string>();
+    for (const o of c.options) {
+      const k = norm(o);
+      if (!k) continue;
+      if (seen.has(k)) return `The option "${o.trim()}" is repeated in "${c.title.trim() || "Dietary Preference"}". Keep each option once.`;
+      seen.add(k);
+    }
+  }
+  return null;
+}
+
 export function detailKind(field: CardInfoField | null | undefined, title?: string | null): DetailKind | null {
   if (!field) return null;
   if (field === "INVITEE_NAME") return "INVITEE_NAME";
@@ -372,6 +391,10 @@ export function validateEventDraft(draft: EventDraft, options: DraftValidationOp
     // (an event saved before the limits may hold longer text: it is shortened when the event is next edited)
     else if (draft.preferenceCategories.some((c) => c.title.trim().length > FOOD_TITLE_MAX_LENGTH)) errors.dietaryPreference = `Keep each question title to ${FOOD_TITLE_MAX_LENGTH} characters.`;
     else if (draft.preferenceCategories.some((c) => c.options.some((o) => o.trim().length > FOOD_OPTION_MAX_LENGTH))) errors.dietaryPreference = `Keep each food option to ${FOOD_OPTION_MAX_LENGTH} characters.`;
+    else {
+      const dup = findFoodDuplicate(draft.preferenceCategories);
+      if (dup) errors.dietaryPreference = dup;
+    }
   }
 
   if (draft.cardInfo && !draft.template?.staticCard) {

@@ -42,7 +42,8 @@ export default function AddSystemUserModal({ isAdmin, organizers = [], initialOr
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (missingOrganizer) { setFormError("Select the organizer this user is being added for."); return; }
-    if (form.userName.trim().length < 2) { setFormError("Enter the user name."); return; }
+    if (!form.userName.trim()) { setFormError("Enter the user name."); return; }
+    if (form.userName.trim().length < 2) { setFormError("The name must be at least 2 characters."); return; }
     if (form.contactNo.length !== 10) { setFormError("Enter a valid 10-digit contact number."); return; }
     setIsSubmitting(true);
     setFormError(null);

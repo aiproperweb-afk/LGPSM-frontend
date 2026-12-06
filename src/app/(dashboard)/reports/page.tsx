@@ -1,5 +1,6 @@
 "use client";
 
+import { searchMatches } from "@/utils/searchMatch";
 import { csvCell, csvBlob } from "@/utils/csv";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import PopupMessage from "@/components/common/PopupMessage";
@@ -385,14 +386,12 @@ export default function ReportsPage() {
     const invMobile = (typeof log.invitee === "object" ? log.invitee?.mobile : "") || "";
     const query = tableSearch.toLowerCase();
     return (
-      invName.toLowerCase().includes(query) ||
-      invEmail.toLowerCase().includes(query) ||
-      invMobile.includes(query)
+      searchMatches(query, [invName, invEmail, invMobile])
     );
   });
 
   const filteredInviteeLogs = inviteeLogs.filter(i =>
-    i.name.toLowerCase().includes(tableSearch.toLowerCase()) || i.mobile.includes(tableSearch)
+    searchMatches(tableSearch, [i.name, i.mobile])
   );
 
   const filteredAccessLogs = accessLogs.filter(a =>

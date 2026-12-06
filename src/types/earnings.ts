@@ -3,6 +3,8 @@ export interface EarningsRecord {
   organizer: string;
   eventName: string;
   dateOfPayment: string;
+  /** ISO time of the last online payment (dateOfPayment is how it is shown) */
+  paidAt?: string | null;
   invites: number;
   /** null when no rate was in force for this event */
   rate: number | null;

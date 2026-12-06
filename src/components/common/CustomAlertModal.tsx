@@ -44,6 +44,15 @@ export default function CustomAlertModal({
     }
   }, [isOpen]);
 
+  // A plain "done" message goes away by itself, so it never sits on top of the next dialog; errors, warnings and anything with a button stay
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!isOpen || type !== "success" || buttonText) return;
+    const timer = setTimeout(() => onCloseRef.current(), 4000);
+    return () => clearTimeout(timer);
+  }, [isOpen, type, buttonText, message]);
+
   if (!isOpen) return null;
 
   const defaultTitle =

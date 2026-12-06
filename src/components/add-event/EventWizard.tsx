@@ -29,7 +29,7 @@ import { InvitationType, isPrintOnly, CARD_DISPLAY_DEFAULTS, cardDisplayOfDraft,
 import { DraftStatus } from "@/hooks/useFormDraft";
 import { useAlert } from "@/context/AlertContext";
 import { sessionTimeProblem, sessionsOutsideEvent } from "@/utils/sessionWindow";
-import { formatDateTime } from "@/utils/dateTime";
+import { formatDateTime, formatTime } from "@/utils/dateTime";
 
 type PickerTarget =
   | { kind: "event"; field: EventDateField }
@@ -496,7 +496,7 @@ export default function EventWizard({
         <div className="px-4 sm:px-6 pt-4 space-y-2">
           {(
             <p className="text-xs text-[#6B6B6B]">
-              Draft saved on this device at {new Date(draftSavedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+              Draft saved on this device at {formatTime(new Date(draftSavedAt).toISOString())}
               {canDiscard && (
                 <>
                   {" · "}

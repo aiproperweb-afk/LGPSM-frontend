@@ -1,5 +1,6 @@
 "use client";
 
+import { searchMatches } from "@/utils/searchMatch";
 import React, { useState } from "react";
 import { InviteeSheetRow, rowUsingEmail, sheetIssues } from "@/utils/inviteeSheet";
 import { useAlert } from "@/context/AlertContext";
@@ -41,7 +42,7 @@ export default function InviteesPreviewModal({ title = "Invitees List Preview", 
   const visible = list.filter(
     (r) =>
       (!onlyProblems || issues.invalid.has(r.id) || issues.repeated.has(r.id)) &&
-      (!term || [r.name, r.email, r.phone, r.company].some((v) => v.toLowerCase().includes(term)))
+      searchMatches(term, [r.name, r.email, r.phone, r.company])
   );
 
   const commitEdit = () => {

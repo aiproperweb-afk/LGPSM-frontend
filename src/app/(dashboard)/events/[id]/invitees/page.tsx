@@ -1,5 +1,6 @@
 "use client";
 
+import { searchMatches } from "@/utils/searchMatch";
 import UploadProgressBar from "@/components/common/UploadProgressBar";
 import { excelLoading, whileLoadingExcel } from "@/utils/excelLoading";
 import ModalClose from "@/components/common/ModalClose";
@@ -331,7 +332,7 @@ export default function InviteesManagementPage() {
   const foodQuestions = dietaryQuestionOptions(event?.dietaryPreference);
   const foodTitles = dietaryQuestionTitles(event?.dietaryPreference);
   const filteredInvitees = applyInviteeFilters(
-    invitees.filter((i) => (!term || [i.name, i.email, i.mobile, i.companyName].some((v) => (v || "").toLowerCase().includes(term))) && (!filterSession || allowedIn(i, filterSession))),
+    invitees.filter((i) => searchMatches(term, [i.name, i.email, i.mobile, i.companyName]) && (!filterSession || allowedIn(i, filterSession))),
     { invitation: invitationFilter, ...panelFilters },
     foodTitles
   );

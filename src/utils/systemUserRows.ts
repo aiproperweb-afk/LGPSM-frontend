@@ -23,6 +23,8 @@ export interface SystemUserRow {
   role: string;
   /** when the user was added (ISO), for "Recently added" */
   createdAt?: string;
+  /** the organizer this staff member was added by (their id) */
+  ownerId?: string;
   assignments: {
     assignmentId: string;
     eventId: string;

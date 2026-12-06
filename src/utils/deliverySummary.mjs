@@ -21,7 +21,10 @@ export function summarizeDelivery(results, verb, channel) {
     // A guest counts as "sent" as soon as one channel reached them; a channel that failed for some or all guests is still a failure the
     // organizer has to see, so it can never be reported as plain success
     const channelFailures = [email.failed ? `${email.failed} by email` : "", whatsapp.failed ? `${whatsapp.failed} on WhatsApp` : ""].filter(Boolean);
-    const channelNote = channelFailures.length ? ` Not delivered: ${channelFailures.join(", ")}.` : "";
+    // guests a channel missed but the other one reached are not left without an invitation: say so
+    const coveredByEmail = results.filter((r) => r.whatsappStatus === "FAILED" && r.emailStatus === "SENT").length;
+    const coveredNote = coveredByEmail > 0 && coveredByEmail === whatsapp.failed && !email.failed ? ` (${coveredByEmail === 1 ? "that guest" : `all ${coveredByEmail}`} still got the email)` : "";
+    const channelNote = channelFailures.length ? ` Not delivered: ${channelFailures.join(", ")}${coveredNote}.` : "";
     return {
       type: failed.length ? (sent ? "info" : "error") : channelFailures.length || skipped || alreadyInvited ? "info" : "success",
       message: `${sent} ${verb}, ${failed.length} failed${skippedNote}.${channelNote}`,

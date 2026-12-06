@@ -35,6 +35,9 @@ export async function openRazorpayCheckout(opts: {
   if (!(await loadScript()) || !window.Razorpay) return { status: "failed", message: "The payment window could not be loaded. Check your connection and try again." };
   return new Promise((resolve) => {
     let settled = false;
+    // Razorpay's window lets the person try again after a failed attempt, so a failure is only remembered here: the answer is given when
+    // a later attempt succeeds, or when the window is closed (a failed attempt followed by a close is reported as the failure)
+    let lastFailure: string | null = null;
     const done = (r: CheckoutResult) => { if (!settled) { settled = true; resolve(r); } };
     const rzp = new window.Razorpay!({
       key: opts.keyId,
@@ -48,9 +51,9 @@ export async function openRazorpayCheckout(opts: {
       prefill: opts.prefill,
       theme: { color: "#1F65FF" },
       handler: (r: RazorpaySuccess) => done({ status: "paid", providerOrderId: r.razorpay_order_id, providerPaymentId: r.razorpay_payment_id, signature: r.razorpay_signature }),
-      modal: { ondismiss: () => done({ status: "cancelled" }) },
+      modal: { ondismiss: () => done(lastFailure ? { status: "failed", message: lastFailure } : { status: "cancelled" }) },
     });
-    rzp.on("payment.failed", (r) => done({ status: "failed", message: r.error?.description || "The payment did not go through." }));
+    rzp.on("payment.failed", (r) => { lastFailure = r.error?.description || "The payment did not go through."; });
     rzp.open();
   });
 }

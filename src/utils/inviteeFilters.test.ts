@@ -10,7 +10,9 @@ const names = (l: { name: string }[]) => l.map((x) => x.name);
 test("invitation, RSVP and food choices narrow the list", () => {
   assert.deepEqual(names(applyInviteeFilters(guests, { ...NO_FILTERS, invitation: "SENT" }, ["Lunch"])), ["Zed", "Bob"]);
   assert.deepEqual(names(applyInviteeFilters(guests, { ...NO_FILTERS, invitation: "NOT_SENT" }, ["Lunch"])), ["amy"]);
-  assert.deepEqual(names(applyInviteeFilters(guests, { ...NO_FILTERS, rsvp: "PENDING" }, ["Lunch"])), ["amy"]);
+  // "Not responded" is for guests who were invited and have not answered; amy was never sent anything
+  assert.deepEqual(names(applyInviteeFilters(guests, { ...NO_FILTERS, rsvp: "PENDING" }, ["Lunch"])), []);
+  assert.deepEqual(names(applyInviteeFilters([...guests, g("Cy", "SENT", "PENDING")], { ...NO_FILTERS, rsvp: "PENDING" }, ["Lunch"])), ["Cy"]);
   assert.deepEqual(names(applyInviteeFilters(guests, { ...NO_FILTERS, food: { title: "Lunch", value: "Veg" } }, ["Lunch"])), ["Zed"]);
 });
 test("printed cards: downloaded or not yet", () => {

@@ -20,38 +20,27 @@ export function isValidIso(value: string | null | undefined): value is string {
   return parseIso(value) !== null;
 }
 
-// "26 Sep 2026, 10:30 AM"
+// The one date-and-time format used everywhere: "26 Sep 2026, 10:30 AM"
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const clock = (date: Date): string => {
+  const h = date.getHours();
+  return `${String(h % 12 || 12).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
+};
 export function formatDateTime(value: string | null | undefined, fallback = ""): string {
   const date = parseIso(value);
   if (!date) return fallback;
-  return date.toLocaleString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
+  return `${String(date.getDate()).padStart(2, "0")} ${MONTHS[date.getMonth()]} ${date.getFullYear()}, ${clock(date)}`;
 }
 
-// Compact table format used by the Figma lists: "25/12/25 11:00 AM"
+// Tables used to have their own short format ("25/12/25 11:00 AM"); there is now only one format, so this is the same call
 export function formatCompactDateTime(value: string | null | undefined, fallback = ""): string {
-  const date = parseIso(value);
-  if (!date) return fallback;
-  const dd = String(date.getDate()).padStart(2, "0");
-  const mm = String(date.getMonth() + 1).padStart(2, "0");
-  const yy = String(date.getFullYear()).slice(-2);
-  const h = date.getHours();
-  const hh = String(h % 12 || 12).padStart(2, "0");
-  const min = String(date.getMinutes()).padStart(2, "0");
-  return `${dd}/${mm}/${yy} ${hh}:${min} ${h >= 12 ? "PM" : "AM"}`;
+  return formatDateTime(value, fallback);
 }
 
 // "10:30 AM"
 export function formatTime(value: string | null | undefined, fallback = ""): string {
   const date = parseIso(value);
-  if (!date) return fallback;
-  return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: true });
+  return date ? clock(date) : fallback;
 }
 
 export function addHours(value: string, hours: number): string {
@@ -105,10 +94,9 @@ export function formatDayMonth(value: string | Date | null | undefined, fallback
   return date.toLocaleDateString(DISPLAY_LOCALE, { day: "numeric", month: "short" });
 }
 
-/** "12 Nov 2026 | 09:42 am": a date and time on one line (lists, logs). */
+/** "12 Nov 2026, 09:42 AM": a date and time on one line (lists, logs). */
 export function formatDateAndTime(value: string | Date | null | undefined, fallback = ""): string {
   const date = value instanceof Date ? value : parseIso(value as string | null | undefined);
   if (!date || isNaN(date.getTime())) return fallback;
-  const time = date.toLocaleTimeString(DISPLAY_LOCALE, { hour: "2-digit", minute: "2-digit", hour12: true });
-  return `${formatDate(date)} | ${time}`;
+  return formatDateTime(date.toISOString());
 }

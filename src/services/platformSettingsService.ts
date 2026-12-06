@@ -51,6 +51,8 @@ export interface EarningsRow {
   eventStart?: string;
   createdAt: string;
   invitesSent: number;
+  /** when the event was last paid for online; null when it has not been */
+  lastPaidAt?: string | null;
   ratePerInvitee: number | null;
   /** set for events priced per channel */
   rates?: ChannelRates | null;

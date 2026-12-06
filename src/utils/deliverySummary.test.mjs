@@ -9,7 +9,7 @@ test("All delivery reports per-channel counts and guests skipped for having no c
     { status: "SENT", emailStatus: "SENT", whatsappStatus: "FAILED" },
     { status: "SKIPPED", failureReason: "No email address or WhatsApp number" },
   ], "sent", "BOTH");
-  assert.equal(r.message, "3 sent, 0 failed, 1 skipped (no email or WhatsApp number). Not delivered: 1 on WhatsApp.");
+  assert.equal(r.message, "3 sent, 0 failed, 1 skipped (no email or WhatsApp number). Not delivered: 1 on WhatsApp (that guest still got the email).");
   assert.equal(r.type, "info");
   assert.deepEqual(r.details.slice(0, 2), ["Email: 2 sent, 0 failed, 2 skipped", "WhatsApp: 1 sent, 1 failed, 2 skipped"]);
 });
@@ -46,7 +46,7 @@ test("e-mail succeeded but WhatsApp failed for every guest: never reported as pl
   ], "sent", "BOTH");
   assert.notEqual(r.type, "success");
   assert.equal(r.type, "info");
-  assert.match(r.message, /2 sent, 0 failed\. Not delivered: 2 on WhatsApp\./);
+  assert.match(r.message, /2 sent, 0 failed\. Not delivered: 2 on WhatsApp \(all 2 still got the email\)\./);
   assert.deepEqual(r.details.slice(0, 2), ["Email: 2 sent, 0 failed, 0 skipped", "WhatsApp: 0 sent, 2 failed, 0 skipped"]);
 });
 

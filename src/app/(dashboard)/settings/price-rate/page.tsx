@@ -8,12 +8,13 @@ import { RATE_FIELDS, type ChannelRates } from "@/utils/channelRates";
 import GstCard from "@/components/settings/GstCard";
 import PriceHistoryTable from "@/components/settings/PriceHistoryTable";
 import { PriceHistoryRecord } from "@/types/priceRate";
+import { formatDate } from "@/utils/dateTime";
 import { platformSettingsService, PricingSettings } from "@/services/platformSettingsService";
 
 const toHistory = (history: PricingSettings["history"]): PriceHistoryRecord[] =>
   history.map((change, index) => ({
     id: change._id,
-    dateTime: new Date(change.createdAt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+    dateTime: formatDate(change.createdAt),
     previousRate: change.previousRate,
     newRate: change.newRate,
     changeType: change.previousRate !== null && change.newRate < change.previousRate ? "Decrease" : "Increase",

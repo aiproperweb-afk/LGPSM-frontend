@@ -39,7 +39,8 @@ export function applyInviteeFilters<T extends GuestLike>(guests: T[], f: Pick<In
   const kept = guests.filter((g) =>
     (!f.invitation || (f.invitation === "SENT") === (g.invitationStatus === "SENT")) &&
     (!f.cards || (f.cards === "DOWNLOADED") === !!g.cardDownloadedAt) &&
-    (!f.rsvp || (g.rsvpStatus || "PENDING") === f.rsvp) &&
+    // "Not responded" means invited and silent: a guest who was never sent anything has had nothing to respond to
+    (!f.rsvp || ((g.rsvpStatus || "PENDING") === f.rsvp && (f.rsvp !== "PENDING" || g.invitationStatus === "SENT" || !!g.cardDownloadedAt))) &&
     (!f.food || dietaryAnswer(g, f.food.title, foodTitles) === f.food.value)
   );
   if (f.sort === "ANY") return kept;

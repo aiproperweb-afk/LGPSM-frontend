@@ -9,6 +9,7 @@ export function groupByOrganizer(events: EarningsRecord[]): EarningsRecord[] {
       rows.set(event.organizer, { ...event, id: `org_${event.organizer}`, events: [event] });
       continue;
     }
+    if (event.paidAt && (!row.paidAt || event.paidAt > row.paidAt)) { row.paidAt = event.paidAt; row.dateOfPayment = event.dateOfPayment; }
     row.invites += event.invites;
     row.amount += event.amount;
     if (row.rate !== event.rate) row.mixedRates = true;
