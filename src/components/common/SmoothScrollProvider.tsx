@@ -11,39 +11,9 @@ interface SmoothScrollProviderProps {
 export default function SmoothScrollProvider({ children }: SmoothScrollProviderProps) {
   const pathname = usePathname();
 
-  // 1. Auto-hiding scrollbar: mark only the element being scrolled. The page-level scrollbar is
-  // hidden in CSS, so window scrolls need no work at all.
-  useEffect(() => {
-    let active: Element | null = null;
-    let scrollTimeout: ReturnType<typeof setTimeout> | undefined;
+  // Scrollbars are always shown (globals.scss), so nothing has to track scrolling here.
 
-    const handleScroll = (e: Event) => {
-      const target = e.target;
-      if (!(target instanceof Element) || target === document.documentElement) return;
-
-      if (active !== target) {
-        active?.classList.remove("is-scrolling");
-        active = target;
-        target.classList.add("is-scrolling");
-      }
-
-      clearTimeout(scrollTimeout);
-      scrollTimeout = setTimeout(() => {
-        active?.classList.remove("is-scrolling");
-        active = null;
-      }, 900);
-    };
-
-    window.addEventListener("scroll", handleScroll, { capture: true, passive: true });
-
-    return () => {
-      clearTimeout(scrollTimeout);
-      active?.classList.remove("is-scrolling");
-      window.removeEventListener("scroll", handleScroll, { capture: true });
-    };
-  }, []);
-
-  // 2. A short entrance on route change. It must never hold content back: the page is already visible at the start, the
+  // A short entrance on route change. It must never hold content back: the page is already visible at the start, the
   // fade is quick, and nothing is staggered (a staggered reveal of dozens of blocks kept the last ones hidden for over a second
   // after every click, before the page data had even arrived). Skipped entirely for people who prefer reduced motion.
   useEffect(() => {

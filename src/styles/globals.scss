@@ -35,10 +35,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-// ── Scrollbar Auto-Hide with Smooth Fade-In / Fade-Out Animation ──────────
+// ── Scrollbars stay in view ────────────────────────────────────────────────
+// Any box that can scroll shows a thin grey bar all the time (not only while it is being scrolled), so people can see there is more.
+// Boxes marked `no-scrollbar` (the sidebar, carousels) still hide it.
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -46,29 +48,18 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: transparent;
+  background: rgba(100, 116, 139, 0.45);
   border-radius: 9999px;
-  transition: background-color 0.4s ease, background 0.4s ease;
-}
-
-// `is-scrolling` sits only on the element being scrolled. Descendant selectors from body/html
-// restyled the whole document at every scroll start and stop, which stuttered long pages.
-.is-scrolling::-webkit-scrollbar-thumb {
-  background: rgba(156, 163, 175, 0.6);
 
   &:hover {
     background: #1F65FF;
   }
 }
 
-// Firefox Scrollbar Auto-Hide
+// Firefox
 * {
   scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-}
-
-.is-scrolling {
-  scrollbar-color: rgba(156, 163, 175, 0.6) transparent;
+  scrollbar-color: rgba(100, 116, 139, 0.45) transparent;
 }
 
 // The page-level scrollbar can't overlay content: its "transparent" track is painted with the white
@@ -95,11 +86,11 @@ html {
   .scroll-visible::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 9999px; }
 }
 
-// ── Utility: Custom Scrollbar ─────────────────────────────────────────────
+// ── Utility: Custom Scrollbar (same always-visible bar) ───────────────────
 .custom-scrollbar {
   &::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
+    width: 6px;
+    height: 6px;
   }
 
   &::-webkit-scrollbar-track {
@@ -107,20 +98,15 @@ html {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: transparent;
+    background: rgba(100, 116, 139, 0.45);
     border-radius: 9999px;
   }
-}
 
-.custom-scrollbar.is-scrolling::-webkit-scrollbar-thumb {
-  background: rgba(156, 163, 175, 0.6);
-
-  &:hover {
+  &::-webkit-scrollbar-thumb:hover {
     background: #1F65FF;
   }
 }
 
-// ── Utility: No Scrollbar ─────────────────────────────────────────────────
 .no-scrollbar {
   -ms-overflow-style: none; /* IE and Edge */
   scrollbar-width: none; /* Firefox */

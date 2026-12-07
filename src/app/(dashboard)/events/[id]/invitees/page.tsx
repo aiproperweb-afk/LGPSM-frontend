@@ -35,7 +35,7 @@ import { formatDeadline } from "@/utils/deadline";
 import { billingService, type BillQuote } from "@/services/billingService";
 import { openRazorpayCheckout } from "@/utils/razorpayCheckout";
 import SendSuccessModal from "@/components/invitees/SendSuccessModal";
-import { asInvitationChannel } from "@/utils/invitationChannel";
+import { asInvitationChannel, pickedChannel, rememberChannel } from "@/utils/invitationChannel";
 import PageHeader from "@/components/common/PageHeader";
 import ColumnPicker from "@/components/common/ColumnPicker";
 import { allowedIn } from "@/utils/sessionAccess";
@@ -177,6 +177,7 @@ export default function InviteesManagementPage() {
   const [foodView, setFoodView] = useState("");
   const [invitationFilter, setInvitationFilter] = useState<"" | "SENT" | "NOT_SENT">("");
   const [channel, setChannel] = useState<Channel>("BOTH");
+  const channelDefaultFor = useRef<string | null>(null);
   // shown after a send or resend that reached at least one guest
   const [sentPopup, setSentPopup] = useState<{ title: string; message: string; details?: string[] } | null>(null);
   const [busy, setBusy] = useState<null | "send" | "resend" | "import" | "access" | "clear">(null);
@@ -248,9 +249,16 @@ export default function InviteesManagementPage() {
       return;
     }
     setEvent(evtRes.data as never);
-    // the send screen starts with the channel the event's organizer chose (at signup, or set by an admin)
+    // the send screen starts with the channel the event's organizer chose (at signup, or set by an admin), once per event: the
+    // refresh every 20 seconds must not undo a channel the person has just picked in the send popup
     const orgChannel = (evtRes.data as { organizerId?: { profile?: { invitationChannel?: string } } | string } | undefined)?.organizerId;
-    if (orgChannel && typeof orgChannel === "object" && orgChannel.profile?.invitationChannel) setChannel(asInvitationChannel(orgChannel.profile.invitationChannel));
+    // A channel the person picked for this event is kept in the browser, so reloading the page does not change it back
+    if (channelDefaultFor.current !== eventId) {
+      channelDefaultFor.current = eventId;
+      const picked = pickedChannel(eventId);
+      if (picked) setChannel(picked);
+      else if (orgChannel && typeof orgChannel === "object" && orgChannel.profile?.invitationChannel) setChannel(asInvitationChannel(orgChannel.profile.invitationChannel));
+    }
     setSessions(sessRes.success && Array.isArray(sessRes.data) ? sessRes.data : []);
     if (invRes.success && Array.isArray(invRes.data)) setInvitees(invRes.data as unknown as Invitee[]);
     else if (!quiet) setLoadError(invRes.message || "Failed to load invitees.");
@@ -1248,7 +1256,7 @@ export default function InviteesManagementPage() {
           count={actionPopup === "download" ? downloadIds.length : sendTargets.length}
           billNote={billNote}
           channel={channel}
-          onChannelChange={(c) => { setChannel(c); void noteFor(actionPopup, sendTargets.map((t) => t._id), c); }}
+          onChannelChange={(c) => { setChannel(c); rememberChannel(eventId, c); void noteFor(actionPopup, sendTargets.map((t) => t._id), c); }}
           onCancel={() => setActionPopup(null)}
           onConfirm={() => void confirmAction()}
         />
@@ -1262,7 +1270,7 @@ export default function InviteesManagementPage() {
           count={resendAsk.length}
           billNote={billNote}
           channel={channel}
-          onChannelChange={(c) => { setChannel(c); void noteFor("resend", resendAsk.map(guestOf), c); }}
+          onChannelChange={(c) => { setChannel(c); rememberChannel(eventId, c); void noteFor("resend", resendAsk.map(guestOf), c); }}
           onCancel={() => setResendAsk(null)}
           onConfirm={() => { const targets = resendAsk; setResendAsk(null); void confirmResend(targets); }}
         />
