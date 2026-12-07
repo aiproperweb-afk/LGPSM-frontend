@@ -5,7 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import Sidebar from "@/components/Sidebar";
 import CompleteProfileModal from "@/components/auth/CompleteProfileModal";
-import EventronLauncher from "@/components/agent/EventronLauncher";
+// Lumi hidden for now (restore by removing these comments): import EventronLauncher from "@/components/agent/EventronLauncher";
 import AccountReactivatedNotice from "@/components/common/AccountReactivatedNotice";
 import VerificationBanner from "@/components/common/VerificationBanner";
 import BrandLoader from "@/components/common/BrandLoader";
@@ -111,7 +111,9 @@ export default function DashboardLayout({
       {/* an organizer whose profile is incomplete (for example after signing up with Google) must finish it first */}
       <CompleteProfileModal />
       <AccountReactivatedNotice />
+      {/* Lumi hidden for now (restore by removing these comments)
       <EventronLauncher />
+      */}
     </div>
   );
 }
