@@ -1,6 +1,7 @@
 // Event wizard form model shared by the create and edit flows.
 // All dates are ISO strings (see utils/dateTime.ts); payload builders produce the exact backend contract.
 
+import { sessionOverlapProblem } from "@/utils/sessionWindow";
 import { checkCardTitles } from "@/utils/cardTitleRules";
 import { addHours, isAfter, isValidIso, nextWholeHourIso, parseIso } from "@/utils/dateTime";
 import { resolveImageUrl } from "@/utils/mediaUrl";
@@ -382,6 +383,10 @@ export function validateEventDraft(draft: EventDraft, options: DraftValidationOp
   else if (!isPrintOnly(draft) && draft.rsvpEnabled && draft.rsvpDeadline && isAfter(draft.rsvpDeadline, draft.end)) {
     errors.rsvpDeadline = "RSVP deadline should be before the event ends.";
   }
+  // a new event cannot ask for answers by a time that has already gone (a minute of grace, as for the start)
+  else if (!isPrintOnly(draft) && draft.rsvpEnabled && draft.rsvpDeadline && options.isNew && new Date(draft.rsvpDeadline).getTime() < Date.now() - 60_000) {
+    errors.rsvpDeadline = "The RSVP deadline cannot be in the past. Choose a date and time from now on.";
+  }
   if (!isPrintOnly(draft) && draft.dietaryEnabled) {
     const hasMissingOptions = draft.preferenceCategories.some((category) => !category.options.some((option) => option.trim()));
     // an option row left blank (for example after "Add another option") must be filled in or removed, even when another option is filled
@@ -395,6 +400,14 @@ export function validateEventDraft(draft: EventDraft, options: DraftValidationOp
       const dup = findFoodDuplicate(draft.preferenceCategories);
       if (dup) errors.dietaryPreference = dup;
     }
+  }
+
+  // a card with next to nothing on it cannot be sent to anyone: at least two of the details must stay ticked
+  if (!draft.template?.staticCard) {
+    const display = cardDisplayOfDraft(draft);
+    // the logo only counts when there is one (the tick is locked off without it, see Settings)
+    const ticked = (Object.keys(display) as (keyof CardDisplay)[]).filter((k) => display[k] && (k !== "logo" || !!draft.logoKey)).length;
+    if (ticked < 2) errors.cardDisplay = "Select 2 or more details to show on the card. A card cannot be sent empty.";
   }
 
   if (draft.cardInfo && !draft.template?.staticCard) {
@@ -427,12 +440,20 @@ export function validateEventDraft(draft: EventDraft, options: DraftValidationOp
       if (ss < start || se > end) errors[`session:${s.key}:time`] = "Session must fall within the event start and end.";
     }
   });
+  // sessions of one event cannot run at the same time: the error sits on the first session of the pair
+  if (draft.sessions.length > 1) {
+    const clash = sessionOverlapProblem(draft.sessions);
+    if (clash) {
+      const bad = draft.sessions.find((s, i) => draft.sessions.some((o, j) => j !== i && sessionOverlapProblem([s, o])));
+      if (bad && !errors[`session:${bad.key}:time`]) errors[`session:${bad.key}:time`] = clash;
+    }
+  }
   return errors;
 }
 
 export function stepOfError(key: string): 1 | 2 | 3 {
   if (key.startsWith("session:")) return 3;
-  if (key === "dietaryPreference" || key === "cardInfo") return 2;
+  if (key === "dietaryPreference" || key === "cardInfo" || key === "cardDisplay") return 2;
   return 1;
 }
 

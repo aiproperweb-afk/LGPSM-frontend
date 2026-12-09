@@ -5,6 +5,7 @@ import ModalClose from "@/components/common/ModalClose";
 import CodeEntry from "@/components/auth/CodeEntry";
 import { AuthAlert, PasswordInput, Spinner, authInputClass, authLabelClass, authPrimaryButtonClass } from "@/components/auth/AuthLayouts";
 import { userService } from "@/services/userService";
+import { cleanEmail, emailProblem } from "@/utils/formRules";
 
 /** Changing the sign-in email: the current password, then the code sent to the new address. Nothing changes until that code is entered. */
 export default function ChangeEmailModal({ currentEmail, onClose, onChanged }: { currentEmail: string; onClose: () => void; onChanged: (email: string) => void | Promise<void> }) {
@@ -13,20 +14,25 @@ export default function ChangeEmailModal({ currentEmail, onClose, onChanged }: {
   const [sentTo, setSentTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // counts every refusal, so the message is drawn afresh each time, even when it is the same words as before
+  const [attempt, setAttempt] = useState(0);
+  const fail = (message: string) => { setError(message); setAttempt((n) => n + 1); };
 
-  const request = useCallback(() => userService.requestEmailChange(email.trim(), password), [email, password]);
+  const request = useCallback(() => userService.requestEmailChange(cleanEmail(email), password), [email, password]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (email.trim().toLowerCase() === currentEmail.trim().toLowerCase()) return setError("Enter a different email address.");
+    const problem = emailProblem(email);
+    if (problem) return fail(problem);
+    if (cleanEmail(email) === cleanEmail(currentEmail)) return fail("Enter a different email address. This is the one you use now.");
     setBusy(true);
     try {
       const res = await request();
-      if (res.success) setSentTo(res.data?.sentTo || email.trim().toLowerCase());
-      else setError(res.message || "The email address could not be changed. Please try again.");
+      if (res.success) setSentTo(res.data?.sentTo || cleanEmail(email));
+      else fail(res.message || "The email address could not be changed. Please try again.");
     } catch {
-      setError("Could not reach the server. Please try again.");
+      fail("Could not reach the server. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -48,14 +54,14 @@ export default function ChangeEmailModal({ currentEmail, onClose, onChanged }: {
             {sentTo ? <>Enter the 6-digit code sent to <span className="break-all font-semibold text-[#000B2C]">{sentTo}</span>.</> : <>You sign in with <span className="break-all font-semibold text-[#000B2C]">{currentEmail}</span> now.</>}
           </p>
         </div>
-        {error && <AuthAlert tone="error">{error}</AuthAlert>}
+        {error && <div key={attempt} role="alert"><AuthAlert tone="error">{error}</AuthAlert></div>}
         {sentTo ? (
           <CodeEntry onVerify={confirm} onResend={request} submitLabel="Change my email" />
         ) : (
-          <form onSubmit={submit} className="flex flex-col gap-4">
+          <form onSubmit={submit} noValidate className="flex flex-col gap-4">
             <div>
               <label htmlFor="new-account-email" className={authLabelClass}>New email address</label>
-              <input id="new-account-email" type="email" required autoFocus autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} placeholder="hello@example.com" className={authInputClass} />
+              <input id="new-account-email" type="email" required autoFocus autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} onBlur={() => setEmail(cleanEmail(email))} disabled={busy} placeholder="hello@example.com" className={authInputClass} />
             </div>
             <div>
               <label htmlFor="new-account-email-password" className={authLabelClass}>Current password</label>

@@ -31,3 +31,13 @@ test("sessions left outside the event's dates are found", () => {
   ];
   assert.deepEqual(sessionsOutsideEvent(list, ev.eventStart, ev.eventEnd).map((s) => s.name), ["early", "late"]);
 });
+
+test("sessions that overlap are reported; back-to-back sessions are fine", async () => {
+  const { sessionOverlapProblem } = await import("./sessionWindow.ts");
+  const a = { key: "a", name: "Lunch", start: "2026-12-20T10:00:00.000Z", end: "2026-12-20T12:00:00.000Z" };
+  const b = { key: "b", name: "Talk", start: "2026-12-20T11:00:00.000Z", end: "2026-12-20T13:00:00.000Z" };
+  const c = { key: "c", name: "Dinner", start: "2026-12-20T12:00:00.000Z", end: "2026-12-20T14:00:00.000Z" };
+  assert.match(sessionOverlapProblem([a, b]), /"Lunch".*overlaps with "Talk"/);
+  assert.equal(sessionOverlapProblem([a, c]), null);
+  assert.equal(sessionOverlapProblem([a, b], "c"), null);
+});

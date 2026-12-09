@@ -50,7 +50,7 @@ function Choose() {
         <li><Link href={`${OPTIONS}?issue=email-access`} className={rowClass}><Row icon="mail" label="Lost access to email" /></Link></li>
         <li><Link href={`${OPTIONS}?issue=forgot-email`} className={rowClass}><Row icon="help" label="Forgot email" /></Link></li>
       </ul>
-      <AuthBackLink href={signinHref("organizer")} label="Back to log in" />
+      <AuthBackLink href={signinHref("organizer")} label="Back to Login" />
     </>
   );
 }
@@ -85,7 +85,7 @@ function LostEmailAccess() {
         <p role="status" className="rounded-lg border border-[#C7D7FE] bg-[#EEF4FF] p-4 text-sm font-medium leading-6">
           Your request has been received. Our team will check it and write to <span className="break-all font-semibold">{recovery.trim()}</span>. Nothing on your account has changed.
         </p>
-        <AuthBackLink href={signinHref("organizer")} label="Back to log in" />
+        <AuthBackLink href={signinHref("organizer")} label="Back to Login" />
       </>
     );
   }
@@ -157,7 +157,7 @@ function ForgotEmail() {
         ) : (
           <p role="status" className="text-sm font-medium">No account uses this mobile number.</p>
         )}
-        <Link href={signinHref("organizer")} className={authPrimaryButtonClass}>Log in</Link>
+        <Link href={signinHref("organizer")} className={authPrimaryButtonClass}>Login</Link>
         <AuthBackLink href={OPTIONS} label="Back to recovery options" />
       </>
     );

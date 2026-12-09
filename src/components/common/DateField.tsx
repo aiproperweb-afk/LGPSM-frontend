@@ -112,13 +112,13 @@ export default function DateField({ value, onChange, placeholder, min, max, rang
           aria-controls={open ? id : undefined}
           aria-label={value ? `${placeholder}: ${show(value)}` : placeholder}
           title={title}
-          className={`w-full ${compact ? "h-9 bg-white" : "h-[47px] bg-[#FAFAFA]"} flex items-center gap-2 pl-3 ${value ? "pr-9" : "pr-3"} border border-[#E0E0E0] rounded-md text-xs font-medium text-left cursor-pointer hover:border-[#BDBDBD] focus:outline-none focus-visible:border-black disabled:opacity-60 disabled:cursor-not-allowed ${open ? "!border-black" : ""}`}
+          className={`w-full ${compact ? "h-9 bg-white" : "h-[47px] bg-[#FAFAFA]"} flex items-center gap-2 pl-3 ${value ? "pr-10" : "pr-3"} border border-[#E0E0E0] rounded-md text-xs font-medium text-left cursor-pointer hover:border-[#BDBDBD] focus:outline-none focus-visible:border-black disabled:opacity-60 disabled:cursor-not-allowed ${open ? "!border-black" : ""}`}
         >
           <span className={`flex-1 min-w-0 truncate ${value ? "text-[#15191C]" : "text-[#6B6B6B]"}`}>{value ? show(value) : placeholder}</span>
           <svg className="size-[18px] shrink-0 text-[#4B4F52] opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
         </button>
         {value && !disabled && (
-          <button type="button" onClick={() => onChange("")} aria-label={`Clear ${placeholder} date`} className="absolute right-8 top-1/2 -translate-y-1/2 size-5 flex items-center justify-center rounded-full text-[#4B4F52] hover:bg-gray-200 cursor-pointer">
+          <button type="button" onClick={() => onChange("")} aria-label={`Clear ${placeholder} date`} className="absolute right-2 top-1/2 -translate-y-1/2 size-5 flex items-center justify-center rounded-full text-[#4B4F52] hover:bg-gray-200 cursor-pointer">
             <svg className="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         )}

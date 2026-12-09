@@ -141,7 +141,7 @@ function AllInvitees() {
                 value={search}
                 disabled={!eventId}
                 onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                placeholder="Search invitees"
+                placeholder={eventId ? "Search invitees" : "Select an event first, then search its invitees"}
                 className="w-full h-[47px] pl-12 pr-4 bg-[#FAFAFA] border border-[#E0E0E0] rounded-md text-xs font-medium text-gray-900 placeholder:text-[#6B6B6B] focus:outline-none focus:border-black disabled:cursor-not-allowed"
               />
             </div>

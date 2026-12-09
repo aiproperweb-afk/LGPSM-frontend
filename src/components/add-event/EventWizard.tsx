@@ -28,7 +28,7 @@ import { inviteeService, type InviteeSetInfo } from "@/services/inviteeService";
 import { InvitationType, isPrintOnly, CARD_DISPLAY_DEFAULTS, cardDisplayOfDraft, DEFAULT_EVENT_HOURS, isStaticTemplate, titleLimitOf, DraftErrors, EventDraft, SelectedTemplate, applyEventWindow, stepOfError, validateEventDraft } from "./eventDraft";
 import { DraftStatus } from "@/hooks/useFormDraft";
 import { useAlert } from "@/context/AlertContext";
-import { sessionTimeProblem, sessionsOutsideEvent } from "@/utils/sessionWindow";
+import { sessionTimeProblem, sessionsOutsideEvent, sessionOverlapProblem } from "@/utils/sessionWindow";
 import { formatDateTime, formatTime } from "@/utils/dateTime";
 
 type PickerTarget =
@@ -113,7 +113,7 @@ export default function EventWizard({
   const [featuresLoading, setFeaturesLoading] = useState(true);
   const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null);
   // a session time that does not fit the event: change the event's dates (step 1) or the session's own times (step 3)
-  const [timeConflict, setTimeConflict] = useState<{ title: string; message: string; eventStep: number; target: PickerTarget | null } | null>(null);
+  const [timeConflict, setTimeConflict] = useState<{ title: string; message: string; eventStep: number; target: PickerTarget | null; overlap?: boolean } | null>(null);
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
   // Set while "Customize Information" is open: the payload the card preview was rendering
   // The columns of the Excel sample when it was last downloaded here: changing a custom title afterwards earns a warning
@@ -382,6 +382,13 @@ export default function EventWizard({
       setTimeConflict({ title: "Session time is outside the event", message: `${problem} Do you want to change the event time or the session time?`, eventStep: 1, target });
       return;
     }
+    // two sessions cannot run at the same time: say so now (against the sessions that already have their own times)
+    const candidate = draft.sessions.map((s) => (s.key === target.key ? { ...s, [target.field]: iso } : s));
+    const clash = sessionOverlapProblem(candidate.filter((s) => s.key === target.key || !s.timesLinked), target.key);
+    if (clash) {
+      setTimeConflict({ title: "Sessions overlap", message: clash, eventStep: 3, target, overlap: true });
+      return;
+    }
     setDraft((prev) => ({
       ...prev,
       sessions: prev.sessions.map((s) => (s.key === target.key ? { ...s, [target.field]: iso, timesLinked: false } : s)),
@@ -646,7 +653,7 @@ export default function EventWizard({
           title={timeConflict.title}
           message={timeConflict.message}
           onClose={() => setTimeConflict(null)}
-          first={{ label: "Change event time", onClick: () => { setTimeConflict(null); setCurrentStep(1); } }}
+          first={timeConflict.overlap ? { label: "Close", onClick: () => setTimeConflict(null) } : { label: "Change event time", onClick: () => { setTimeConflict(null); setCurrentStep(1); } }}
           second={{
             label: "Change session time",
             onClick: () => { const t = timeConflict.target; setTimeConflict(null); handleStepChange(3); if (t) setPickerTarget(t); },

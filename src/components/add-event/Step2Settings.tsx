@@ -135,6 +135,7 @@ export default function Step2Settings({ draft, onChange, errors, features, sampl
             );
           })}
         </div>
+        {errors.cardDisplay && <p role="alert" className="text-xs font-medium text-rose-600">{errors.cardDisplay}</p>}
         {!draft.logoKey && <p id="card-logo-hint" className="text-xs text-[#6B6B6B]">Add an event logo in Event Details to use the Event Logo option.</p>}
         <PopupMessage message={draft.cardDisplay?.qr === false ? "Cards will be printed without the QR code. Guests will need to open their invitation link to show their entry QR at check-in." : null} type="warning" title="No QR code on the cards" />
       </div>

@@ -47,3 +47,24 @@ export function sessionsOutsideEvent<T extends { name: string; start: string; en
     return (!!evStart && ((a && a < evStart) || (b && b < evStart))) || (!!evEnd && ((a && a > evEnd) || (b && b > evEnd)));
   });
 }
+
+/**
+ * Two sessions of one event cannot run at the same time (one ending exactly as the next begins is fine). Returns the first pair that
+ * overlaps, as the sentence to show, or null.
+ */
+export function sessionOverlapProblem<T extends { key?: string; name: string; start: string; end: string }>(sessions: T[], onlyInvolving?: string): string | null {
+  for (let i = 0; i < sessions.length; i++) {
+    for (let j = i + 1; j < sessions.length; j++) {
+      const a = sessions[i];
+      const b = sessions[j];
+      if (onlyInvolving && a.key !== onlyInvolving && b.key !== onlyInvolving) continue;
+      const as = parseIso(a.start); const ae = parseIso(a.end); const bs = parseIso(b.start); const be = parseIso(b.end);
+      if (!as || !ae || !bs || !be) continue;
+      if (as < be && bs < ae) {
+        const nameOf = (x: T) => `"${x.name.trim() || "Untitled session"}"`;
+        return `${nameOf(a)} (${formatDateTime(a.start)} to ${formatDateTime(a.end)}) overlaps with ${nameOf(b)} (${formatDateTime(b.start)} to ${formatDateTime(b.end)}). Sessions of one event cannot run at the same time, so please choose times that do not overlap.`;
+      }
+    }
+  }
+  return null;
+}

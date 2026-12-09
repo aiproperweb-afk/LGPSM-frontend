@@ -5,10 +5,7 @@ import { NOT_DIGITS_MESSAGE } from "@/utils/phoneInput";
 import { AuthAlert, Spinner, authLinkClass, authPrimaryButtonClass } from "@/components/auth/AuthLayouts";
 import type { ApiResponse } from "@/services/apiClient";
 
-const LENGTH = 6;
 const EXPIRY_SECONDS = 600;
-const RESEND_SECONDS = 60;
-const EMPTY = Array<string>(LENGTH).fill("");
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
@@ -16,13 +13,20 @@ const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds
  * Six boxes for a code sent by email or text message, with the time it stays valid and "Resend code". Mount it again (a new `key`)
  * when a fresh code goes somewhere else, so the boxes and timers start over.
  */
-export default function CodeEntry({ onVerify, onResend, sendOnOpen = false, submitLabel = "Verify & Continue" }: {
+export default function CodeEntry({ onVerify, onResend, sendOnOpen = false, submitLabel = "Verify & Continue", length = 6, resendSeconds = 60 }: {
   onVerify: (code: string) => Promise<ApiResponse<unknown>>;
   onResend: () => Promise<ApiResponse<unknown>>;
   /** ask for a code as soon as the boxes appear (someone coming back to finish an earlier sign-up) */
   sendOnOpen?: boolean;
   submitLabel?: string;
+  /** how many digits the code has (6 for sign-up codes, 4 for the password reset code) */
+  length?: number;
+  /** how long "Resend code" stays unavailable after a code is sent */
+  resendSeconds?: number;
 }) {
+  const LENGTH = length;
+  const RESEND_SECONDS = resendSeconds;
+  const EMPTY = React.useMemo(() => Array<string>(LENGTH).fill(""), [LENGTH]);
   const [digits, setDigits] = useState<string[]>(EMPTY);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -115,7 +119,7 @@ export default function CodeEntry({ onVerify, onResend, sendOnOpen = false, subm
     <form onSubmit={verify} className="flex flex-col gap-5">
       {message && <AuthAlert tone={message.tone}>{message.text}</AuthAlert>}
       <fieldset>
-        <legend className="mb-3 block text-sm font-medium">Enter 6-digit verification code</legend>
+        <legend className="mb-3 block text-sm font-medium">Enter {LENGTH}-digit verification code</legend>
         <div className="flex justify-between gap-2" onPaste={paste}>
           {digits.map((digit, i) => (
             <input

@@ -95,6 +95,11 @@ export default function NotificationsPage() {
         setUnreadCount(res.meta?.unreadCount ?? 0);
         setTotalPages(res.meta?.totalPages || 1);
         setPage(1);
+        // Opening the notifications counts as seeing them: the bell's number goes away now. The ones that were new stay marked
+        // as new on this screen (so it is clear what is new), and are read from the next visit on.
+        if ((res.meta?.unreadCount ?? 0) > 0) {
+          void notificationService.markAllAsRead().then((done) => { if (done.success && !cancelled) notifyNotificationsChanged(); });
+        }
       } else {
         setErrorFeedback(res.message || "Failed to load notifications.");
       }
@@ -141,6 +146,7 @@ export default function NotificationsPage() {
   };
 
   const handleClearSingleNotification = async (id: string) => {
+    if (!(await confirm({ title: "Delete this notification?", message: "It will be removed from your list.", confirmText: "Delete", tone: "danger" }))) return;
     setOpenId((cur) => (cur === id ? null : cur));
     const res = await notificationService.deleteNotification(id);
     if (!res.success) {

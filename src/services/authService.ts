@@ -149,6 +149,22 @@ export const authService = {
     });
   },
 
+  /** Emails a 4-digit reset code (the same one the mobile app uses). The answer never says whether the address has an account. */
+  async requestResetCode(email: string, role?: string): Promise<ApiResponse> {
+    return apiClient("/api/auth/forgot-password/otp", {
+      method: "POST",
+      body: JSON.stringify({ email, ...(role ? { role } : {}) }),
+    });
+  },
+
+  /** Checks the emailed code; a right one gives the short-lived token that lets the new password be set */
+  async verifyResetCode(email: string, code: string, role?: string): Promise<ApiResponse<{ resetToken: string }>> {
+    return apiClient("/api/auth/forgot-password/verify-otp", {
+      method: "POST",
+      body: JSON.stringify({ email, code, ...(role ? { role } : {}) }),
+    });
+  },
+
   async resetPassword(token: string, newPassword: string): Promise<ApiResponse> {
     return apiClient("/api/auth/reset-password", {
       method: "POST",

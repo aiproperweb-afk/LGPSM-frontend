@@ -1,8 +1,8 @@
 "use client";
 
 import PasswordField from "@/components/common/PasswordField";
-import { useAlert } from "@/context/AlertContext";
 import React, { useState } from "react";
+import { passwordProblem, PASSWORD_HINT } from "@/utils/formRules";
 
 interface ChangePasswordModalProps {
   isOpen: boolean;
@@ -15,7 +15,6 @@ export default function ChangePasswordModal({
   onClose,
   onUpdate,
 }: ChangePasswordModalProps) {
-  const { showAlert } = useAlert();
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -31,13 +30,17 @@ export default function ChangePasswordModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 8) {
-      setError("New password must be at least 8 characters.");
+    const problem = passwordProblem(newPassword);
+    if (problem) {
+      setError(problem);
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError("");
-      showAlert("New password and confirm password do not match.", "error", "Password not matching");
+      setError("New password and confirm password do not match.");
+      return;
+    }
+    if (newPassword === oldPassword) {
+      setError("Your new password must be different from the old one.");
       return;
     }
     setError("");
@@ -100,6 +103,7 @@ export default function ChangePasswordModal({
               className="w-full h-[47px] px-4 text-sm border border-[#E0E0E0] rounded-md bg-[#FAFAFA] focus:outline-none focus:border-black"
               required
             />
+            <p className="mt-1.5 px-6 text-xs text-[#5C5C5C]">{PASSWORD_HINT}</p>
           </div>
 
           <div>
@@ -112,6 +116,7 @@ export default function ChangePasswordModal({
               className="w-full h-[47px] px-4 text-sm border border-[#E0E0E0] rounded-md bg-[#FAFAFA] focus:outline-none focus:border-black"
               required
             />
+            {confirmPassword && newPassword !== confirmPassword && <p role="alert" className="mt-1.5 px-6 text-xs font-medium text-[#D92D20]">Passwords do not match.</p>}
           </div>
 
           {/* Modal Footer Actions */}

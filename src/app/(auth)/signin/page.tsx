@@ -120,7 +120,7 @@ function SigninContent() {
       } else if (byPhone && /(EMAIL|PHONE)_NOT_VERIFIED/.test(res.message || "")) {
         // finishing verification needs the email address, which a mobile sign-in does not give
         setByPhone(false);
-        setErrorMessage("Your account is not verified yet. Log in with your email address to finish verifying it.");
+        setErrorMessage("Your account is not verified yet. Login with your email address to finish verifying it.");
       } else if (res.message?.includes("EMAIL_NOT_VERIFIED")) {
         savePendingVerification(email, "email");
         router.push("/verify-email");
@@ -141,13 +141,13 @@ function SigninContent() {
   return (
     <AuthPage
       // the two portals are separate pages: each links to the other from its top right corner
-      corner={admin ? <AuthCornerLink href={signinHref("organizer")}>Organizer log in</AuthCornerLink> : <AuthCornerLink href={signinHref("admin")}>Super Admin</AuthCornerLink>}
+      corner={admin ? <AuthCornerLink href={signinHref("organizer")}>Organizer Login</AuthCornerLink> : <AuthCornerLink href={signinHref("admin")}>Super Admin</AuthCornerLink>}
     >
       {/* Portalled to <body>: the auth card is animated, which would otherwise trap a fixed overlay inside it */}
       {entering && createPortal(<div className="fixed inset-0 z-[100]"><BrandLoader label="Signing in" /></div>, document.body)}
       <AuthHeader
-        title={admin ? "Super Admin Log in" : "Log in"}
-        prompt={admin ? "Welcome back! Log in to the admin dashboard" : <>Don&apos;t have an account? <Link href="/signup" className={authLinkClass}>Sign Up</Link></>}
+        title={admin ? "Super Admin Login" : "Login"}
+        prompt={admin ? "Welcome back! Login to the admin dashboard" : "Welcome back! Login to your account"}
       />
       {!admin && (
         <>
@@ -166,12 +166,12 @@ function SigninContent() {
           <div>
             {byPhone ? (
               <>
-                <label htmlFor="signin-phone" className={authLabelClass}>Mobile number</label>
+                <label htmlFor="signin-phone" className={authLabelClass}>Mobile Number</label>
                 <PhoneInput id="signin-phone" required placeholder="10-digit mobile number" value={phone} onValueChange={setPhone} disabled={isSubmitting} className={authInputClass} />
               </>
             ) : (
               <>
-                <label htmlFor="signin-email" className={authLabelClass}>Email address</label>
+                <label htmlFor="signin-email" className={authLabelClass}>Email Address</label>
                 <input id="signin-email" type="email" required autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setTypedEmail(e.target.value)} disabled={isSubmitting} className={authInputClass} />
               </>
             )}
@@ -199,15 +199,16 @@ function SigninContent() {
                   }}
                   className="size-4 cursor-pointer accent-[#1F65FF]"
                 />
-                Remember me
+                Remember Me
               </label>}
             </div>
           </div>
         </div>
         <div className="flex flex-col items-center gap-4">
           <button type="submit" disabled={isSubmitting} className={authPrimaryButtonClass}>
-            {isSubmitting ? <><Spinner /> Logging in...</> : "Log in"}
+            {isSubmitting ? <><Spinner /> Logging in…</> : "Login"}
           </button>
+          {!admin && <p className="text-sm font-medium text-[#666D80]">Don&apos;t have an account? <Link href="/signup" className={authLinkClass}>Sign Up</Link></p>}
           {!admin && <Link href="/account-recovery" className="text-sm font-semibold text-[#000B2C] hover:text-[#1A56DB] hover:underline">Can&apos;t Access Your Account?</Link>}
         </div>
       </form>

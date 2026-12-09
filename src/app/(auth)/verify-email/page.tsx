@@ -24,7 +24,7 @@ function VerifyEmailContent() {
   return (
     <AuthPage>
       <VerificationFlow initialEmail={start.email} initialStep={start.step} sendPhoneCodeOnOpen={wantsPhone} />
-      <AuthBackLink href={signinHref("organizer")} label="Back to log in" />
+      <AuthBackLink href={signinHref("organizer")} label="Back to Login" />
     </AuthPage>
   );
 }

@@ -119,7 +119,7 @@ function Donut({ invitees, attendees }: { invitees: number; attendees: number })
 
 // Prices are always in the platform currency (rupees); the amounts are shown as stored, never converted
 const compactMoney = (amount: number) => formatMoney(amount, { compact: true, maxFractionDigits: 1 });
-const fullMoney = (amount: number) => formatMoney(amount, { maxFractionDigits: 0 });
+const fullMoney = (amount: number) => formatMoney(amount); // always with paise (₹1,234.50), as every other amount
 const sameMonth = (iso?: string) => { if (!iso) return false; const d = new Date(iso), n = new Date(); return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth(); };
 const shortDate = (iso?: string) => (iso ? formatDate(iso) : "—");
 
