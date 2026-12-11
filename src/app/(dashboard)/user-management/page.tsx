@@ -30,6 +30,7 @@ import Icon from "@/components/icons/Icon";
 import AddSystemUserModal from "@/components/users/AddSystemUserModal";
 import type { UserData } from "@/services/tokenStorage";
 import { formatDate, formatDateTime } from "@/utils/dateTime";
+import AssignedSessions from "@/components/common/AssignedSessions";
 import { formatPhoneNumber } from "@/utils/eventUtils";
 
 export default function AllUsersPage() {
@@ -654,18 +655,7 @@ aria-label={`Select ${u.name}`}
                                   </div>
                                 )}
 
-                                <div className="space-y-1.5 pt-1">
-                                  {asn.sessions.length === 0 && (
-                                    <div className="inline-flex items-center bg-[#1F65FF] text-white px-2.5 py-1 rounded-md text-[10px] font-bold">• All sessions</div>
-                                  )}
-                                  {asn.sessions.map((sess) => (
-                                    <div key={sess.id} className="flex items-center gap-2 flex-wrap">
-                                      <div className="inline-flex items-center bg-[#1F65FF] text-white px-2.5 py-1 rounded-md text-[10px] font-bold tracking-tight uppercase">
-                                        • {sess.name} {sess.time ? `| ${sess.time}` : ""}
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
+                                <AssignedSessions eventId={asn.eventId} sessionIds={asn.sessions.map((x) => String(x.id))} known={asn.sessions} />
                               </div>
                             ))}
                           </div>

@@ -84,7 +84,7 @@ export default function ChangePasswordModal({
           <div>
             <label className="block text-sm font-medium text-[#15191C] mb-2 px-6">Old Password</label>
             <PasswordField
-              placeholder="••••••••••••••••"
+              placeholder="Type your current password"
               value={oldPassword}
               onChange={(e) => setOldPassword(e.target.value)}
               wrapperClassName="mx-6"
@@ -96,7 +96,7 @@ export default function ChangePasswordModal({
           <div>
             <label className="block text-sm font-medium text-[#15191C] mb-2 px-6">New Password</label>
             <PasswordField
-              placeholder="••••••••••••••••"
+              placeholder="Type a new password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               wrapperClassName="mx-6"
@@ -109,7 +109,7 @@ export default function ChangePasswordModal({
           <div>
             <label className="block text-sm font-medium text-[#15191C] mb-2 px-6">Confirm New Password</label>
             <PasswordField
-              placeholder="••••••••••••••••"
+              placeholder="Type the new password again"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               wrapperClassName="mx-6"

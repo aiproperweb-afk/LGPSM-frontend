@@ -366,8 +366,9 @@ export default function InviteesManagementPage() {
   };
   const selectItems: ActionItem[] = [
     { key: "page", label: `This page (${visible.length})`, onClick: () => setSelectedIds(visible.map((i) => i._id)), disabled: visible.length === 0 },
-    { key: "shown", label: `All shown by the search or filter (${filteredInvitees.length})`, onClick: () => setSelectedIds(filteredInvitees.map((i) => i._id)), hidden: filteredInvitees.length === invitees.length, disabled: filteredInvitees.length === 0 },
-    ...(sessions.length > 1 ? sessions.map((x) => {
+    { key: "shown", label: `All shown by the search or filter (${filteredInvitees.length})`, onClick: () => setSelectedIds(filteredInvitees.map((i) => i._id)), hidden: filteredInvitees.length === invitees.length || (!!filterSession && filteredInvitees.length === invitees.filter((i) => allowedIn(i, filterSession)).length), disabled: filteredInvitees.length === 0 },
+    // once a session is chosen in the list above, only that session is offered here
+    ...(sessions.length > 1 ? (filterSession ? [filterSession] : sessions).map((x) => {
       const count = invitees.filter((i) => allowedIn(i, x)).length;
       return { key: `session-${x._id}`, label: `Everyone in ${x.name} (${count})`, onClick: () => showAndSelect(x._id!), disabled: count === 0 };
     }) : []),

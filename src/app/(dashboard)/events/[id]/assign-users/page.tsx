@@ -20,6 +20,7 @@ import EventHeader from "@/components/events/EventHeader";
 import EventSubNav, { notifyDbUpdate } from "@/components/EventSubNav";
 import SessionScopePicker from "@/components/common/SessionScopePicker";
 import PageHeader from "@/components/common/PageHeader";
+import AssignedSessions from "@/components/common/AssignedSessions";
 import { scopeForSession, sessionsToSave } from "@/utils/assignScope";
 import { formatPhoneNumber } from "@/utils/eventUtils";
 import { getAssignedCountText, SystemUserRow, filterSystemUsers, USERS_ON_EVENT, ALL_SYSTEM_USERS } from "@/utils/systemUserRows";
@@ -360,9 +361,13 @@ export default function EventAssignUsersPage() {
   const [draft, setDraft] = useState<UsersFilters>(DEFAULT_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilterCount = (filters.status !== "ALL" ? 1 : 0) + (filters.activity ? 1 : 0) + (filters.sort !== "RECENT" ? 1 : 0);
-  const isUpcoming = (a: SystemUserRow["assignments"][number]) => !!a.eventEnd && new Date(a.eventEnd).getTime() >= Date.now();
-  const upcomingOf = (u: SystemUserRow) => u.assignments.filter(isUpcoming).length;
-  const pastOf = (u: SystemUserRow) => u.assignments.filter((a) => !!a.eventEnd && !isUpcoming(a)).length;
+  // every event the person is on: this one (its end date) and the organizer's other events
+  const endsOf = (u: SystemUserRow): unknown[] => [
+    ...u.assignments.map((a) => (a.eventId === eventId ? eventEnd : a.eventEnd)),
+    ...(elsewhere[u.id] || []).map((o) => o.end),
+  ];
+  const upcomingOf = (u: SystemUserRow) => endsOf(u).filter((end) => !!end && new Date(end as string).getTime() >= Date.now()).length;
+  const pastOf = (u: SystemUserRow) => endsOf(u).filter((end) => !!end && new Date(end as string).getTime() < Date.now()).length;
   // Status is about this event: Assigned = already on it, Unassigned = a system user not on it yet (so every system user is considered)
   const onThisEvent = (u: SystemUserRow) => u.assignments.some((a) => a.eventId === eventId);
   const eventUsers = filters.status === "UNASSIGNED"
@@ -376,7 +381,7 @@ export default function EventAssignUsersPage() {
     );
   }).sort((a, b) => {
     switch (filters.sort) {
-      case "MOST_EVENTS": return b.assignments.length - a.assignments.length;
+      case "MOST_EVENTS": return endsOf(b).length - endsOf(a).length;
       case "MOST_UPCOMING": return upcomingOf(b) - upcomingOf(a);
       case "NAME": return a.name.localeCompare(b.name);
       default: return new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
@@ -671,18 +676,7 @@ export default function EventAssignUsersPage() {
                                   </div>
                                 )}
 
-                                <div className="space-y-1.5 pt-1">
-                                  {asn.sessions.length === 0 && (
-                                    <div className="inline-flex items-center bg-[#1F65FF] text-white px-2.5 py-1 rounded-md text-[10px] font-bold">• {sessions.length === 1 ? sessions[0].name : "All sessions"}</div>
-                                  )}
-                                  {asn.sessions.map((sess) => (
-                                    <div key={sess.id} className="flex items-center gap-2 flex-wrap">
-                                      <div className="inline-flex items-center bg-[#1F65FF] text-white px-2.5 py-1 rounded-md text-[10px] font-bold tracking-tight uppercase">
-                                        • {sess.name} {sess.time ? `| ${sess.time}` : ""}
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
+                                <AssignedSessions eventId={asn.eventId} sessionIds={asn.sessions.map((x) => String(x.id))} known={asn.sessions} />
                               </div>
                             ))}
                           </div>
@@ -697,7 +691,8 @@ export default function EventAssignUsersPage() {
                                   <span className="shrink-0 text-[10px] font-semibold text-gray-600 bg-white border border-gray-200 rounded px-1.5 py-0.5">Other event</span>
                                 </div>
                                 <div className="text-[11px] text-gray-500">{formatDateTime(o.start)} – {formatDateTime(o.end)}</div>
-                                <div className="text-[11px] font-medium text-gray-700">{o.sessionIds.length === 0 ? "All sessions" : `${o.sessionIds.length} ${o.sessionIds.length === 1 ? "session" : "sessions"}`}{o.overlaps ? " · overlaps this event" : ""}</div>
+                                {o.overlaps && <div className="text-[11px] font-medium text-[#D92D20]">Overlaps this event</div>}
+                                <AssignedSessions eventId={o.eventId} sessionIds={o.sessionIds} />
                               </div>
                             ))}
                           </div>

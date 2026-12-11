@@ -24,6 +24,8 @@ interface Props {
   /** how many food/preference questions this guest is asked, and whether the saved answers are complete */
   foodQuestions: number;
   foodDone: boolean;
+  /** the reply form (or why there is none), shown directly under the guest tile */
+  respond?: React.ReactNode;
 }
 
 interface Step { icon: IconName; title: string; detail: string; done: boolean; href?: string }
@@ -38,7 +40,7 @@ function Chip({ name, tone = "primary" }: { name: IconName; tone?: "primary" | "
 
 const tile = "rounded-2xl bg-[color:var(--inv-soft)] p-4";
 
-export default function InvitationBento({ event, invitee, state, closesAt, formatDateTime, locationText, addressDetails, admissionNote, startDate, endDate, foodQuestions, foodDone }: Props) {
+export default function InvitationBento({ event, invitee, state, closesAt, formatDateTime, locationText, addressDetails, admissionNote, startDate, endDate, foodQuestions, foodDone, respond }: Props) {
   const tel = event.contactNumber ? contactWithCountryCode(event.contactNumber) : "";
   const validStart = startDate && !Number.isNaN(startDate.getTime()) ? startDate : null;
   const day = validStart ? new Intl.DateTimeFormat("en-IN", { day: "numeric", timeZone: event.timeZone }).format(validStart) : "";
@@ -53,13 +55,13 @@ export default function InvitationBento({ event, invitee, state, closesAt, forma
   if (live && state.rsvpEnabled && (!state.rsvpClosed || replied)) {
     steps.push({
       icon: "reply", title: "Reply to the invitation", href: "#invitation-respond", done: replied,
-      detail: replied ? `You replied: ${declined ? "Not attending" : "Attending"}` : closesAt && !Number.isNaN(closesAt.getTime()) ? `Please answer by ${formatDateTime(closesAt)}` : "Choose Accept or Decline below",
+      detail: replied ? `You replied: ${declined ? "Not attending" : "Attending"}` : closesAt && !Number.isNaN(closesAt.getTime()) ? `Please answer by ${formatDateTime(closesAt)}` : "Choose Accept or Decline above",
     });
   }
   if (live && !declined && foodQuestions > 0 && (state.foodOnly || !state.rsvpClosed || replied)) {
     steps.push({
       icon: "food", title: "Tell us your food preference", href: "#invitation-respond", done: foodDone,
-      detail: foodDone ? "Your answers are saved" : `${foodQuestions} quick ${foodQuestions === 1 ? "question" : "questions"} below${state.rsvpEnabled && !replied ? ", after you accept" : ""}`,
+      detail: foodDone ? "Your answers are saved" : `${foodQuestions} quick ${foodQuestions === 1 ? "question" : "questions"} above${state.rsvpEnabled && !replied ? ", after you accept" : ""}`,
     });
   }
   if (live && !declined && !state.revoked && state.showPass) {
@@ -80,7 +82,7 @@ export default function InvitationBento({ event, invitee, state, closesAt, forma
   const pending = steps.filter((s) => !s.done && s.href);
   const tips = !live ? [] : [
     ...(pending.length ? [`You still have ${pending.length === 1 ? "a step" : `${pending.length} steps`} for ${event.title}. Tap ${pending.length === 1 ? "it" : "one"} on the list and I'll take you there.`] : []),
-    ...(declined ? ["You've told the host you can't make it. You can change your answer below until replies close."] : []),
+    ...(declined ? ["You've told the host you can't make it. You can change your answer above until replies close."] : []),
     ...(daysToGo !== null && daysToGo > 1 ? [`${daysToGo} days to go until ${event.title}.`] : daysToGo === 1 ? [`${event.title} is tomorrow!`] : daysToGo !== null && daysToGo <= 0 && msToStart !== null && msToStart > -86_400_000 ? [`Today is the day. See you at ${event.title}!`] : []),
     ...(when && !declined ? [`${event.title} starts on ${when}.`] : []),
     ...(locationText && event.format !== "VIRTUAL" && !declined ? [`The venue is ${locationText}. Tap the address in the location tile for directions.`] : []),
@@ -88,7 +90,7 @@ export default function InvitationBento({ event, invitee, state, closesAt, forma
     ...(admissionNote && !declined ? [admissionNote + "."] : []),
     ...(state.showPass && !declined && !state.revoked ? ["Your QR code is your ticket for this event. It works only for you, so please don't share it."] : []),
     ...(event.sessions?.length && !declined ? [`You're invited to ${event.sessions.length === 1 ? "a session" : `${event.sessions.length} sessions`}, starting with “${event.sessions[0].name}”.`] : []),
-    ...(foodDone && mySelections.length ? [`Your food choice for ${event.title}: ${mySelections.join(", ")}. You can change it below.`] : []),
+    ...(foodDone && mySelections.length ? [`Your food choice for ${event.title}: ${mySelections.join(", ")}. You can change it above.`] : []),
     ...(event.organizerName ? [`${event.organizerName} is looking forward to welcoming you.`] : []),
     ...(tel ? [`Questions about ${event.title}? Call ${tel}.`] : []),
   ];
@@ -117,6 +119,8 @@ export default function InvitationBento({ event, invitee, state, closesAt, forma
           )}
         </div>
       </div>
+
+      {respond}
 
       {/* What to do (with the guide) */}
       {steps.length > 0 && (

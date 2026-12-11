@@ -379,12 +379,8 @@ export default function PublicInvitationPage() {
             endDate={endDate}
             foodQuestions={dietaryPrompts.length}
             foodDone={storedKey !== null}
-          />
-
-          <hr className="border-[color:var(--inv-line)]" />
-
-          {/* RSVP Form — only when the organiser asked guests to respond (the API refuses answers otherwise) */}
-          {canRespond ? (
+            // the reply sits right under the guest's name and status; it is only offered when the organizer asked guests to respond
+            respond={canRespond ? (
           <form id="invitation-respond" onSubmit={handleSubmitRsvp} className="scroll-mt-4 space-y-4">
             <div>
               <h3 className="text-base font-medium text-[color:var(--inv-ink)]">Respond to Invitation</h3>
@@ -534,6 +530,8 @@ export default function PublicInvitationPage() {
               {!rsvpEnabled ? "RSVP is not required for this event." : eventCancelled ? "This event has been cancelled." : "The response deadline for this invitation has passed."}
             </div>
           )}
+          />
+
         </div>
       </div>
     </main>

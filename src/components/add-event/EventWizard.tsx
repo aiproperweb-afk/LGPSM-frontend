@@ -113,7 +113,7 @@ export default function EventWizard({
   const [featuresLoading, setFeaturesLoading] = useState(true);
   const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null);
   // a session time that does not fit the event: change the event's dates (step 1) or the session's own times (step 3)
-  const [timeConflict, setTimeConflict] = useState<{ title: string; message: string; eventStep: number; target: PickerTarget | null; overlap?: boolean } | null>(null);
+  const [timeConflict, setTimeConflict] = useState<{ title: string; message: string; eventStep: number; target: PickerTarget | null; keep?: () => void } | null>(null);
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
   // Set while "Customize Information" is open: the payload the card preview was rendering
   // The columns of the Excel sample when it was last downloaded here: changing a custom title afterwards earns a warning
@@ -269,6 +269,8 @@ export default function EventWizard({
   const missingFiles = Object.entries(draft.inviteeFileNames || {}).filter(([key, name]) => !!name && !sessionFiles[key]).map(([, name]) => name);
 
   // asked once: someone who chose to go on without a logo is not asked again on this form
+  /** the overlap warning the organizer chose to keep, so it is not asked twice */
+  const overlapAccepted = useRef<string | null>(null);
   const logoSkipAccepted = useRef(false);
 
   const handleStepChange = async (targetStep: number) => {
@@ -315,12 +317,19 @@ export default function EventWizard({
     setCurrentStep(targetStep);
   };
 
-  const handleFinish = () => {
+  const handleFinish = async () => {
     const keys = [...Object.keys(allErrors), ...Object.keys(requiredErrors)];
     if (keys.length > 0) {
       setShowErrors(true);
       setCurrentStep(Math.min(...keys.map(stepOfError)));
       return;
+    }
+    // overlapping sessions are allowed, with a warning the organizer has not already answered
+    const clash = sessionOverlapProblem(draft.sessions);
+    if (clash && clash !== overlapAccepted.current) {
+      const goOn = await confirm({ title: "Sessions overlap", message: clash, confirmText: "Continue anyway", cancelText: "Change session time", cancelButton: true });
+      if (!goOn) { setCurrentStep(3); return; }
+      overlapAccepted.current = clash;
     }
     onSubmit({ draft, sessionFiles });
   };
@@ -385,14 +394,15 @@ export default function EventWizard({
     // two sessions cannot run at the same time: say so now (against the sessions that already have their own times)
     const candidate = draft.sessions.map((s) => (s.key === target.key ? { ...s, [target.field]: iso } : s));
     const clash = sessionOverlapProblem(candidate.filter((s) => s.key === target.key || !s.timesLinked), target.key);
-    if (clash) {
-      setTimeConflict({ title: "Sessions overlap", message: clash, eventStep: 3, target, overlap: true });
-      return;
-    }
-    setDraft((prev) => ({
+    const apply = () => setDraft((prev) => ({
       ...prev,
       sessions: prev.sessions.map((s) => (s.key === target.key ? { ...s, [target.field]: iso, timesLinked: false } : s)),
     }));
+    if (clash) {
+      setTimeConflict({ title: "Sessions overlap", message: clash, eventStep: 3, target, keep: () => { overlapAccepted.current = sessionOverlapProblem(candidate); apply(); } });
+      return;
+    }
+    apply();
   };
 
   // The invitee lists were filled in from the Excel sample: changing the card's guest details afterwards means they no longer fit
@@ -653,7 +663,7 @@ export default function EventWizard({
           title={timeConflict.title}
           message={timeConflict.message}
           onClose={() => setTimeConflict(null)}
-          first={timeConflict.overlap ? { label: "Close", onClick: () => setTimeConflict(null) } : { label: "Change event time", onClick: () => { setTimeConflict(null); setCurrentStep(1); } }}
+          first={timeConflict.keep ? { label: "Keep these times", onClick: () => { const keep = timeConflict.keep!; setTimeConflict(null); keep(); } } : { label: "Change event time", onClick: () => { setTimeConflict(null); setCurrentStep(1); } }}
           second={{
             label: "Change session time",
             onClick: () => { const t = timeConflict.target; setTimeConflict(null); handleStepChange(3); if (t) setPickerTarget(t); },

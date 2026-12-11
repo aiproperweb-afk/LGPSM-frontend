@@ -6,7 +6,7 @@ import { whileLoadingExcel } from "@/utils/excelLoading";
 import { useAlert } from "@/context/AlertContext";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import PopupMessage from "@/components/common/PopupMessage";
-import { sessionTimeProblem } from "@/utils/sessionWindow";
+import { sessionTimeProblem, sessionOverlapProblem } from "@/utils/sessionWindow";
 import ChoiceModal from "@/components/common/ChoiceModal";
 import { isEventOver } from "@/utils/eventUtils";
 import ClosedEventNotice from "@/components/events/ClosedEventNotice";
@@ -339,6 +339,14 @@ export default function EventSessionsPage() {
       return;
     }
 
+    // sessions may run at the same time, but the organizer is told before it is saved
+    const mine = editingId || "new";
+    const clash = sessionOverlapProblem([
+      ...sessions.filter((x: any) => String(x._id || x.id) !== editingId).map((x: any) => ({ key: String(x._id || x.id), name: String(x.name || ""), start: String(x.rawStart || ""), end: String(x.rawEnd || "") })),
+      { key: mine, name: sessionName.trim(), start: startTime, end: endTime },
+    ], mine);
+    if (clash && !(await confirm({ title: "Sessions overlap", message: clash, confirmText: "Save anyway", cancelText: "Change session time", cancelButton: true }))) return;
+
     // editing a saved session: the same form, saved with an update (the guest list itself is changed on the Invitees page)
     if (editingId) {
       if (copyOn && !copySourceId) { setFormError("Choose the session whose invitees this one keeps."); return; }
@@ -346,7 +354,7 @@ export default function EventSessionsPage() {
       // Guests who were already invited are not told about a change by themselves: say so before saving it
       const before: any = sessions.find((x: any) => (x._id || x.id) === editingId);
       const sameInstant = (a?: string, b?: string) => !!a && !!b && new Date(a).getTime() === new Date(b).getTime();
-      const timeOrNameChanged = before && (before.name !== sessionName.trim() || !sameInstant(before.schedule?.start, startTime) || !sameInstant(before.schedule?.end, endTime));
+      const timeOrNameChanged = before && (before.name !== sessionName.trim() || !sameInstant(before.rawStart, startTime) || !sameInstant(before.rawEnd, endTime));
       if (timeOrNameChanged) {
         const impact = await sessionService.deletionImpact(editingId).then((r) => r.data).catch(() => undefined);
         if (impact && impact.contacted > 0 && !(await confirm({

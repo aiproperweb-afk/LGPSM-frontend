@@ -1,7 +1,6 @@
 // Event wizard form model shared by the create and edit flows.
 // All dates are ISO strings (see utils/dateTime.ts); payload builders produce the exact backend contract.
 
-import { sessionOverlapProblem } from "@/utils/sessionWindow";
 import { checkCardTitles } from "@/utils/cardTitleRules";
 import { addHours, isAfter, isValidIso, nextWholeHourIso, parseIso } from "@/utils/dateTime";
 import { resolveImageUrl } from "@/utils/mediaUrl";
@@ -440,14 +439,6 @@ export function validateEventDraft(draft: EventDraft, options: DraftValidationOp
       if (ss < start || se > end) errors[`session:${s.key}:time`] = "Session must fall within the event start and end.";
     }
   });
-  // sessions of one event cannot run at the same time: the error sits on the first session of the pair
-  if (draft.sessions.length > 1) {
-    const clash = sessionOverlapProblem(draft.sessions);
-    if (clash) {
-      const bad = draft.sessions.find((s, i) => draft.sessions.some((o, j) => j !== i && sessionOverlapProblem([s, o])));
-      if (bad && !errors[`session:${bad.key}:time`]) errors[`session:${bad.key}:time`] = clash;
-    }
-  }
   return errors;
 }
 

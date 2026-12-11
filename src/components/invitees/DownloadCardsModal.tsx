@@ -119,7 +119,7 @@ export default function DownloadCardsModal({ eventId, inviteeIds, sessionId, onC
                 {plan?.formats && plan.formats.length > 0 ? (
                   <CustomDropdown portal ariaLabel="Card format" value={format} onChange={setFormat} options={plan.formats.map((f) => ({ value: f.value, label: f.label }))} />
                 ) : (
-                  <div className="h-[47px] rounded-md border border-[#E0E0E0] bg-[#FAFAFA] px-4 flex items-center text-sm text-[#6B6B6B]" aria-live="polite">{!plan ? "Getting your download ready…" : "Print PDF (High Resolution)"}</div>
+                  <div className="h-[47px] rounded-md border border-[#E0E0E0] bg-[#FAFAFA] px-4 flex items-center text-sm text-[#6B6B6B]" aria-live="polite">{!plan ? "Getting your download ready…" : "Print PDF (9 × 14 cm, high resolution)"}</div>
                 )}
               </div>
               {plan && <p className="text-xs text-[#6B6B6B] break-words">File: <span className="font-medium text-[#15191C]">{plan.fileName}</span>. For a long list this can take a few minutes; you can keep working, we&apos;ll carry on in the background.</p>}
