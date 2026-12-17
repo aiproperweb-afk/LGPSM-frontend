@@ -6,6 +6,7 @@ import { tokenStorage } from "./tokenStorage";
 // card layout a template produces, independent of its name/category/preview image.
 export const CARD_DESIGNS = [
   "MASTER",
+  "ROTARY_MUKTODHARA",
   "BUSINESS_CONFERENCE",
   "PRODUCT_LAUNCH",
   "NETWORKING_EVENT",
@@ -55,6 +56,7 @@ export type TemplateKind = "INVITATION" | "POSTER";
 export const CARD_DESIGN_LABELS: Record<CardDesign, string> = {
   CUSTOM: "AI-generated design",
   MASTER: "Master Card",
+  ROTARY_MUKTODHARA: "Rotary Muktodhara",
   BUSINESS_CONFERENCE: "Business Conference",
   PRODUCT_LAUNCH: "Product Launch",
   NETWORKING_EVENT: "Networking Event",
