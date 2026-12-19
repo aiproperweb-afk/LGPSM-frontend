@@ -62,7 +62,7 @@ export function sessionOverlapProblem<T extends { key?: string; name: string; st
       if (!as || !ae || !bs || !be) continue;
       if (as < be && bs < ae) {
         const nameOf = (x: T) => `"${x.name.trim() || "Untitled session"}"`;
-        return `${nameOf(a)} (${formatDateTime(a.start)} to ${formatDateTime(a.end)}) overlaps with ${nameOf(b)} (${formatDateTime(b.start)} to ${formatDateTime(b.end)}). Guests of both would be expected in two places at once. Keep these times only if that is intended.`;
+        return `${nameOf(a)} (${formatDateTime(a.start)} to ${formatDateTime(a.end)}) overlaps with ${nameOf(b)} (${formatDateTime(b.start)} to ${formatDateTime(b.end)}). Guests of both would be expected in two places at once. Save these times only if that is intended.`;
       }
     }
   }

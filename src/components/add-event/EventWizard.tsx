@@ -663,8 +663,9 @@ export default function EventWizard({
           title={timeConflict.title}
           message={timeConflict.message}
           onClose={() => setTimeConflict(null)}
-          first={timeConflict.keep ? { label: "Keep these times", onClick: () => { const keep = timeConflict.keep!; setTimeConflict(null); keep(); } } : { label: "Change event time", onClick: () => { setTimeConflict(null); setCurrentStep(1); } }}
-          second={{
+          first={timeConflict.keep ? { label: "Save", onClick: () => { const keep = timeConflict.keep!; setTimeConflict(null); keep(); } } : { label: "Change event time", onClick: () => { setTimeConflict(null); setCurrentStep(1); } }}
+          // an overlap: the picked time is either saved or dropped. A time outside the event has to be picked again
+          second={timeConflict.keep ? { label: "Discard", onClick: () => setTimeConflict(null) } : {
             label: "Change session time",
             onClick: () => { const t = timeConflict.target; setTimeConflict(null); handleStepChange(3); if (t) setPickerTarget(t); },
           }}
