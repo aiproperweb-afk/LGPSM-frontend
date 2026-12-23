@@ -184,7 +184,7 @@ export default function EventSessionsPage() {
       const ev = res.success ? (res.data as any) : null;
       const schedule = ev?.schedule;
       if (ev) setKeepAllColumns(hasNoCardSettings(ev));
-      if (ev) setSampleColumns(templateColumnsFor({ cardInfo: ev.cardInfo, dietaryEnabled: !!ev.dietaryPreference?.enabled, corporate: /corporate/i.test(typeof ev.categoryId === "object" ? ev.categoryId?.name || "" : "") }));
+      if (ev) setSampleColumns(templateColumnsFor({ food: ev.templateId?.cardDesign === "ROTARY_MUKTODHARA", cardInfo: ev.cardInfo, dietaryEnabled: !!ev.dietaryPreference?.enabled, corporate: /corporate/i.test(typeof ev.categoryId === "object" ? ev.categoryId?.name || "" : "") }));
       if (schedule?.start && schedule?.end) {
         eventWindow.current = { start: schedule.start, end: schedule.end };
         setStartTime(schedule.start);
@@ -225,6 +225,19 @@ export default function EventSessionsPage() {
     setUploadedFileName("");
     setFormError(null);
     setIsAddModalOpen(true);
+  };
+
+  // Duplicate: the Add Session form filled in with this session's name (marked as a copy), times and access rule; only the guest list (Excel) is to be chosen
+  const openDuplicate = (sess: EditableSession) => {
+    const taken = new Set(sessions.map((x) => String(x.name || "").trim().toLowerCase()));
+    const base = String(sess.name || "").trim().replace(/\s*\(copy( \d+)?\)$/i, "") || "Session";
+    let name = `${base} (copy)`;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (copy ${n})`;
+    openAdd();
+    setSessionName(name);
+    if (sess.rawStart) setStartTime(sess.rawStart);
+    if (sess.rawEnd) setEndTime(sess.rawEnd);
+    setAccessControl(sess.rawAccess || "NO_RESTRICTION");
   };
 
   const closeModal = () => {
@@ -605,6 +618,12 @@ export default function EventSessionsPage() {
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.4-9.4a2 2 0 112.8 2.8L11.8 15H9v-2.8l8.6-8.6z" />
                                     </svg>
                                     Edit
+                                  </button>
+                                  <button type="button" role="menuitem" onClick={() => { setMenuId(null); openDuplicate(sess); }} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-[#15191C] hover:bg-gray-50 cursor-pointer text-left">
+                                    <svg className="w-4 h-4 text-[#1F65FF]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                                      <rect x="9" y="9" width="11" height="11" rx="2" strokeWidth={2} /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15V6a2 2 0 012-2h9" />
+                                    </svg>
+                                    Duplicate
                                   </button>
                                   <button type="button" role="menuitem" onClick={() => { setMenuId(null); handleDeleteSession(sess._id || sess.id, sess.name); }} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-rose-600 hover:bg-rose-50 cursor-pointer text-left">
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>

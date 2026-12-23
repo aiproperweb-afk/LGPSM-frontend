@@ -161,7 +161,7 @@ export default function InviteesManagementPage() {
   const isAdmin = user?.role === "ADMIN";
 
   const [eventsOptions, setEventsOptions] = useState<{ value: string; label: string }[]>([]);
-  const [event, setEvent] = useState<{ title?: string; invitationType?: "DIGITAL" | "PRINT" | "BOTH"; status?: string; schedule?: { start?: string; end?: string }; categoryId?: { name?: string } | string; dietaryPreference?: { enabled?: boolean; title?: string; options?: unknown[] }; cardInfo?: { primary?: string | null; secondary?: string | null }; cardDisplay?: { inviteeName?: boolean } } | null>(null);
+  const [event, setEvent] = useState<{ title?: string; invitationType?: "DIGITAL" | "PRINT" | "BOTH"; status?: string; schedule?: { start?: string; end?: string }; categoryId?: { name?: string } | string; dietaryPreference?: { enabled?: boolean; title?: string; options?: unknown[] }; templateId?: { cardDesign?: string } | string | null; cardInfo?: { primary?: string | null; secondary?: string | null }; cardDisplay?: { inviteeName?: boolean } } | null>(null);
   const [sessions, setSessions] = useState<SessionData[]>([]);
   const [invitees, setInvitees] = useState<Invitee[]>([]);
   const [history, setHistory] = useState<InvitationData[]>([]);
@@ -864,7 +864,7 @@ export default function InviteesManagementPage() {
     { key: "history", icon: <ButtonIcon name="history" />, label: "History", onClick: () => setShowHistory(true), disabled: visibleHistory.length === 0 },
   ];
   // one definition of the event's invitee fields drives the Excel sample, this preview, and the manual Add Invitee form
-  const fieldConfig = inviteeConfigFor({ cardInfo: event?.cardInfo, dietaryEnabled: !!event?.dietaryPreference?.enabled, corporate: isCorporate });
+  const fieldConfig = inviteeConfigFor({ food: typeof event?.templateId === "object" && event?.templateId?.cardDesign === "ROTARY_MUKTODHARA", cardInfo: event?.cardInfo, dietaryEnabled: !!event?.dietaryPreference?.enabled, corporate: isCorporate });
   const sampleColumns = excelColumnsFor(fieldConfig);
   const showCompany = fieldConfig.company;
   // The food questions the event asks (shown whenever food preference is switched on for it); one column, the question picked in its header

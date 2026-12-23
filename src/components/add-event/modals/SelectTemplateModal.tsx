@@ -142,7 +142,7 @@ export default function SelectTemplateModal({ isOpen, onClose, onSelectTemplate,
     }
     if (required && !chosen) return;
     onSelectTemplate(
-      chosen ? { id: chosen._id, name: chosen.name, previewKey: chosen.previewImageKey || null, staticCard: isStaticTemplate(chosen.templateData), titleMaxChars: titleLimitOf(chosen.templateData) } : null,
+      chosen ? { id: chosen._id, name: chosen.name, previewKey: chosen.previewImageKey || null, staticCard: isStaticTemplate(chosen.templateData), cardDesign: chosen.cardDesign, titleMaxChars: titleLimitOf(chosen.templateData) } : null,
       chosen ? eventTypeForChoice(eventTypeForTemplate(chosen, categories.categoryOptions, categories.subcategoryOptionsFor), filterCategory, filterSub) ?? undefined : undefined,
       invitationType
     );

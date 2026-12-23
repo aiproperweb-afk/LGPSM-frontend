@@ -180,6 +180,9 @@ export default function Step2Settings({ draft, onChange, errors, features, sampl
                   />
                   {label}
                 </label>
+                {draft.template?.cardDesign === "ROTARY_MUKTODHARA" && slot === "secondary" && (
+                  <p className="text-xs text-[#6B6B6B] -mt-1">Printed in the red badge under the guest&apos;s name on the Rotary card. With nothing chosen there is no badge.</p>
+                )}
                 <div className={on ? "" : "opacity-50 pointer-events-none"} aria-disabled={!on}>
                   <CustomDropdown
                     value={kind === "CUSTOM" ? CUSTOM_DETAIL : kind === "EMPLOYEE_ID" ? EMPLOYEE_ID : field ?? ""}

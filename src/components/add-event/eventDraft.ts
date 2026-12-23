@@ -60,6 +60,8 @@ export interface SelectedTemplate {
   previewKey?: string | null;
   /** An organizer's own uploaded design: the picture is the card, so no card data or additional information is chosen for it */
   staticCard?: boolean;
+  /** the card design the template draws, where it matters to what the form offers (the Rotary card asks for each guest's food) */
+  cardDesign?: string;
   /** the longest title this template's design can hold (shorter than the usual limit for a small title area) */
   titleMaxChars?: number;
 }
@@ -534,7 +536,7 @@ export interface ServerEvent {
   rsvp?: { enabled?: boolean; acceptanceLastDate?: string; allowAllInvited?: boolean; allowNotResponded?: boolean; allowDeclined?: boolean };
   attendeeSettings?: { thresholdLimit?: number };
   dietaryPreference?: { enabled?: boolean; title?: string; options?: unknown[] };
-  templateId?: string | { _id: string; name: string; previewImageKey?: string; templateData?: { uploaded?: boolean; dynamicDetails?: boolean } } | null;
+  templateId?: string | { _id: string; name: string; previewImageKey?: string; cardDesign?: string; templateData?: { uploaded?: boolean; dynamicDetails?: boolean } } | null;
   cardDisplay?: Partial<CardDisplay>;
   invitationType?: InvitationType;
   cardInfo?: { primary?: CardInfoField | null; secondary?: CardInfoField | null; identityLabel?: string | null; secondaryIdentityLabel?: string | null };
@@ -578,7 +580,7 @@ export function eventToDraft(event: ServerEvent, sessions: ServerSession[]): Eve
     : [{ id: newClientKey("pref"), title: event?.dietaryPreference?.title || "Dietary Preference", options: rawOptions.length ? rawOptions.map(String) : [""] }];
 
   const template = event?.templateId && typeof event.templateId === "object"
-    ? { id: event.templateId._id, name: event.templateId.name, previewKey: event.templateId.previewImageKey || null, staticCard: isStaticTemplate(event.templateId.templateData), titleMaxChars: titleLimitOf(event.templateId.templateData) }
+    ? { id: event.templateId._id, name: event.templateId.name, previewKey: event.templateId.previewImageKey || null, staticCard: isStaticTemplate(event.templateId.templateData), cardDesign: event.templateId.cardDesign, titleMaxChars: titleLimitOf(event.templateId.templateData) }
     : event?.templateId
       ? { id: String(event.templateId), name: "Selected template", previewKey: null }
       : null;

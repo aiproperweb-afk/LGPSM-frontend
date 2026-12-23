@@ -38,6 +38,8 @@ export interface CreateInviteePayload {
   companyName?: string;
   professionalIdentity?: string;
   secondaryIdentity?: string;
+  /** the Rotary card prints it */
+  foodType?: "VEG" | "NON_VEG" | "NONE";
   category?: string;
   dietaryPreference?: string;
   dietarySelections?: { title: string; value: string }[];

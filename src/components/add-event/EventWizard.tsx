@@ -183,7 +183,7 @@ export default function EventWizard({
   }, [blockedCount]);
 
   // the same field definition the Excel sample, the preview and the manual Add Invitee form use
-  const inviteeConfig = templateColumnsFor({ cardInfo: draft.cardInfo, dietaryEnabled: draft.dietaryEnabled, corporate: /corporate/i.test(categories.categoryName(draft.categoryId) || "") });
+  const inviteeConfig = templateColumnsFor({ food: draft.template?.cardDesign === "ROTARY_MUKTODHARA", cardInfo: draft.cardInfo, dietaryEnabled: draft.dietaryEnabled, corporate: /corporate/i.test(categories.categoryName(draft.categoryId) || "") });
   const subcategoryRequired = !!draft.categoryId && categories.subcategoryOptionsFor(draft.categoryId).length > 0;
   // A restored draft, or a template, can name a category or subcategory that is no longer offered (deleted or deactivated since). The
   // field would look empty yet count as filled in, so it is cleared and the person is asked to choose again.

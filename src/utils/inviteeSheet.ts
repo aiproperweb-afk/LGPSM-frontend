@@ -2,6 +2,7 @@
 const loadXlsx = () => import("xlsx");
 import { meaningOf, meaningsOf } from "./columnMeaning.ts";
 import { GUEST_COUNT_HEADER, guestCountProblem, isGuestCountHeader } from "./guestCount.ts";
+import { foodProblem, isFoodHeader } from "./foodType.ts";
 import type { ExpectedColumn, InviteeFieldKey } from "@/utils/inviteeFields";
 
 // Parses an invitee sheet with the same header rules as the backend import
@@ -17,6 +18,8 @@ export interface InviteeSheetRow {
   company: string;
   identity?: string;
   identity2?: string;
+  /** the "Food" cell as written (Rotary card events) */
+  food?: string;
   sessions?: Record<string, boolean>;
 }
 
@@ -43,18 +46,20 @@ export async function parseInviteeSheet(file: File, sessionNames: string[] = [],
   const nonBlank = raw.filter((r) => Array.isArray(r) && r.some((c) => clean(c) !== ""));
   if (nonBlank.length === 0) return { rows: [], problems: [], missingColumns: [], ignoredColumns: [] };
 
-  let nameIdx = -1, emailIdx = -1, mobileIdx = -1, companyIdx = -1, identityIdx = -1, identity2Idx = -1, guestsIdx = -1;
+  let nameIdx = -1, emailIdx = -1, mobileIdx = -1, companyIdx = -1, identityIdx = -1, identity2Idx = -1, guestsIdx = -1, foodIdx = -1;
   let looseName = -1, looseEmail = -1, looseMobile = -1;
   const sessionColumns = new Map<number, string>();
   const header = nonBlank[0].map((c) => clean(c).toLowerCase());
   const customIdentity = (expected?.find((c) => c.key === "identity")?.header || "").toLowerCase();
   const customIdentity2 = (expected?.find((c) => c.key === "identity2")?.header || "second identity").toLowerCase();
-  const hasHeader = header.some((c) => c.includes("name") || c.includes("email") || c.includes("mobile") || c.includes("phone") || c.includes("company") || meaningsOf(c).length > 0 || isGuestCountHeader(c));
+  const wantsFood = !!expected?.some((c) => c.key === "food");
+  const hasHeader = header.some((c) => (wantsFood && isFoodHeader(c)) || c.includes("name") || c.includes("email") || c.includes("mobile") || c.includes("phone") || c.includes("company") || meaningsOf(c).length > 0 || isGuestCountHeader(c));
   if (hasHeader) {
     header.forEach((c, i) => {
       if (!c) return;
       // checked first: "No of Guests" would otherwise be read as the guest's name
       if (isGuestCountHeader(c)) { if (guestsIdx === -1) guestsIdx = i; return; }
+      if (wantsFood && isFoodHeader(c)) { if (foodIdx === -1) foodIdx = i; return; }
       if (c === customIdentity2 || c === "second identity") identity2Idx = i;
       else if (c.includes("identity") || c.includes("designation") || (customIdentity && c === customIdentity)) identityIdx = i;
       // a heading is read by what it means: "Ph No", "Telephone" and "Contact no" are the mobile column, "Guest" the name column
@@ -78,7 +83,7 @@ export async function parseInviteeSheet(file: File, sessionNames: string[] = [],
 
   // Only what the event's settings ask for is taken; without settings to go by, every known column is
   const wants = (key: InviteeFieldKey) => keepAll || !expected || expected.some((c) => c.key === key);
-  const taken = new Set<number>([nameIdx, emailIdx, mobileIdx, guestsIdx, wants("company") ? companyIdx : -1, wants("identity") ? identityIdx : -1, wants("identity2") ? identity2Idx : -1, ...sessionColumns.keys()]);
+  const taken = new Set<number>([nameIdx, emailIdx, mobileIdx, guestsIdx, wantsFood ? foodIdx : -1, wants("company") ? companyIdx : -1, wants("identity") ? identityIdx : -1, wants("identity2") ? identity2Idx : -1, ...sessionColumns.keys()]);
   const ignoredColumns = hasHeader && expected && !keepAll ? nonBlank[0].map((c, i) => (taken.has(i) ? "" : clean(c))).filter(Boolean) : [];
 
   const cell = (row: unknown[], i: number) => (i >= 0 ? clean(row[i]) : "");
@@ -91,13 +96,13 @@ export async function parseInviteeSheet(file: File, sessionNames: string[] = [],
     if (guestColumns && guestColumns.every((c) => cell(r, c) === "")) return;
     const rowNo = String(i + (hasHeader ? 2 : 1));
     const sessionValues = sessionColumns.size ? Object.fromEntries([...sessionColumns].map(([idx, name]) => [name, !["N", "NO", "FALSE", "0"].includes(cell(r, idx).toUpperCase())])) : undefined;
-    const row: InviteeSheetRow = { id: rowNo, name: cell(r, nameIdx), email: cell(r, emailIdx).toLowerCase(), phone: cell(r, mobileIdx), guests: guestsIdx >= 0 ? cell(r, guestsIdx) : undefined, company: wants("company") ? cell(r, companyIdx) : "", identity: wants("identity") ? cell(r, identityIdx) : "", identity2: wants("identity2") ? cell(r, identity2Idx) : "", sessions: sessionValues };
-    const problem = rowProblem(row);
+    const row: InviteeSheetRow = { id: rowNo, name: cell(r, nameIdx), email: cell(r, emailIdx).toLowerCase(), phone: cell(r, mobileIdx), guests: guestsIdx >= 0 ? cell(r, guestsIdx) : undefined, company: wants("company") ? cell(r, companyIdx) : "", identity: wants("identity") ? cell(r, identityIdx) : "", identity2: wants("identity2") ? cell(r, identity2Idx) : "", ...(wantsFood ? { food: cell(r, foodIdx) } : {}), sessions: sessionValues };
+    const problem = rowProblem(row) ?? (wantsFood ? foodProblem(row.food ?? "") : null);
     if (problem) problems.push({ row: rowNo, error: problem });
     rows.push(row);
   });
   // The sheet needs a heading for every column the event's settings ask for (the sample Excel has exactly these)
-  const found: Record<InviteeFieldKey, boolean> = { name: nameIdx >= 0, email: emailIdx >= 0, mobile: mobileIdx >= 0, company: companyIdx >= 0, identity: identityIdx >= 0, identity2: identity2Idx >= 0, guests: guestsIdx >= 0 };
+  const found: Record<InviteeFieldKey, boolean> = { name: nameIdx >= 0, email: emailIdx >= 0, mobile: mobileIdx >= 0, company: companyIdx >= 0, identity: identityIdx >= 0, identity2: identity2Idx >= 0, guests: guestsIdx >= 0, food: foodIdx >= 0 };
   const missingColumns = expected ? expected.filter((c) => !hasHeader || !found[c.key]).map((c) => c.header) : [];
   return { rows, problems, missingColumns, ignoredColumns };
 }
@@ -158,7 +163,7 @@ export function sheetIssues(rows: Pick<InviteeSheetRow, "id" | "name" | "email" 
 export async function rowsToSheetFile(rows: InviteeSheetRow[], fileName: string, sessionNames: string[] = []): Promise<File> {
   const XLSX = await loadXlsx();
   const sheet = XLSX.utils.json_to_sheet(rows.map((r) => ({
-    Name: r.name, Email: r.email, Mobile: r.phone, ...(rows.some((x) => x.guests !== undefined) ? { [GUEST_COUNT_HEADER]: r.guests ?? "" } : {}), ...(rows.some((x) => x.company) ? { "Company Name": r.company } : {}), ...(r.identity ? { "Professional Identity": r.identity } : {}), ...(r.identity2 ? { "Second Identity": r.identity2 } : {}),
+    Name: r.name, Email: r.email, Mobile: r.phone, ...(rows.some((x) => x.guests !== undefined) ? { [GUEST_COUNT_HEADER]: r.guests ?? "" } : {}), ...(rows.some((x) => x.company) ? { "Company Name": r.company } : {}), ...(r.identity ? { "Professional Identity": r.identity } : {}), ...(r.identity2 ? { "Second Identity": r.identity2 } : {}), ...(rows.some((x) => x.food !== undefined) ? { Food: r.food ?? "" } : {}),
     ...Object.fromEntries(sessionNames.map((name) => [name, r.sessions?.[name] === false ? "N" : "Y"])),
   })));
   const workbook = XLSX.utils.book_new();

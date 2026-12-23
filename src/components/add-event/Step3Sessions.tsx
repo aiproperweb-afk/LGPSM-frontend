@@ -115,6 +115,17 @@ export default function Step3Sessions({
     onSessionsChange([...sessions, createSessionDraft(`Session ${sessions.length + 1}`, eventStart, eventEnd)]);
   };
 
+  // Duplicate: the same name (marked as a copy), times and access rule; its guest list is its own, so the organizer attaches a different Excel
+  const handleDuplicateSession = (src: DraftSession) => {
+    const taken = new Set(sessions.map((s) => s.name.trim().toLowerCase()));
+    const base = src.name.trim().replace(/\s*\(copy( \d+)?\)$/i, "") || "Session";
+    let name = `${base} (copy)`;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${base} (copy ${n})`;
+    const copy: DraftSession = { ...createSessionDraft(name, src.start, src.end), accessControl: src.accessControl, timesLinked: src.timesLinked };
+    const at = sessions.findIndex((s) => s.key === src.key);
+    onSessionsChange([...sessions.slice(0, at + 1), copy, ...sessions.slice(at + 1)]);
+  };
+
   // Saved sessions are deleted from the event's Sessions page; here only unsaved ones can be removed.
   // Sessions that copied the removed session's invitees fall back to their own list.
   const handleRemoveSession = (key: string) => {
@@ -208,6 +219,11 @@ export default function Step3Sessions({
                   {isPrimary && <span className="ml-2 text-xs font-normal text-[#6B6B6B]">Primary session</span>}
                 </label>
                 <InfoTip label="About the session name" text="Guests and system users see this name for the session, for example Entry or Lunch." className="ml-auto" />
+                {!readOnly && (
+                  <button type="button" onClick={() => handleDuplicateSession(sess)} className="text-sm font-medium text-[#1F65FF] hover:underline cursor-pointer">
+                    Duplicate
+                  </button>
+                )}
                 {!sess.backendId && sessions.length > 1 && (
                   <button type="button" onClick={() => handleRemoveSession(sess.key)} className="text-sm font-medium text-[#D92D20] hover:underline cursor-pointer">
                     Remove

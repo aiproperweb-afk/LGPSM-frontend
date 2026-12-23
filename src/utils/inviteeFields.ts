@@ -3,7 +3,7 @@
 
 import { meaningOf } from "./columnMeaning.ts";
 
-export type InviteeFieldKey = "name" | "email" | "mobile" | "guests" | "company" | "identity" | "identity2";
+export type InviteeFieldKey = "name" | "email" | "mobile" | "guests" | "company" | "identity" | "identity2" | "food";
 
 export interface InviteeFieldConfig {
   /** Company chosen under Additional Information (the event's category does not add it) */
@@ -17,6 +17,8 @@ export interface InviteeFieldConfig {
   identity2Label?: string;
   /** A custom title that means a column the sample already has ("Ph No" for Mobile) renames that column instead of adding a new one */
   columnTitles?: Partial<Record<"name" | "email" | "mobile", string>>;
+  /** The Rotary card prints each guest's food: its sheet has a Food column (Veg, Non-Veg or None) */
+  food?: boolean;
   /** Kept for callers; the food choice is never a column or a form field: the guest makes it on the invitation page */
   dietary?: boolean;
 }
@@ -30,6 +32,7 @@ export const EXCEL_HEADER: Record<InviteeFieldKey, string> = {
   company: "Company Name",
   identity: "Professional Identity",
   identity2: "Second Identity",
+  food: "Food",
 };
 
 export const EXCEL_EXAMPLE: Record<InviteeFieldKey, string> = {
@@ -40,11 +43,12 @@ export const EXCEL_EXAMPLE: Record<InviteeFieldKey, string> = {
   company: "Company",
   identity: "Employee ID: 4521",
   identity2: "Sample value",
+  food: "Veg",
 };
 
 interface CardInfoLike { primary?: string | null; secondary?: string | null; identityLabel?: string | null; secondaryIdentityLabel?: string | null }
 
-export function inviteeConfigFor(opts: { cardInfo?: CardInfoLike | null; dietaryEnabled?: boolean; /** Ignored: kept so callers need no change; the category never adds a column */ corporate?: boolean }): InviteeFieldConfig {
+export function inviteeConfigFor(opts: { cardInfo?: CardInfoLike | null; dietaryEnabled?: boolean; /** the event uses the Rotary card */ food?: boolean; /** Ignored: kept so callers need no change; the category never adds a column */ corporate?: boolean }): InviteeFieldConfig {
   const chosen = [opts.cardInfo?.primary, opts.cardInfo?.secondary];
   const titleOf = (field: "PROFESSIONAL_IDENTITY" | "SECONDARY_IDENTITY") => ((field === "PROFESSIONAL_IDENTITY" ? opts.cardInfo?.identityLabel : opts.cardInfo?.secondaryIdentityLabel) || "").trim();
   const columnTitles: NonNullable<InviteeFieldConfig["columnTitles"]> = {};
@@ -65,6 +69,7 @@ export function inviteeConfigFor(opts: { cardInfo?: CardInfoLike | null; dietary
     identity2Label: identity2 ? titleOf("SECONDARY_IDENTITY") || undefined : undefined,
     columnTitles: Object.keys(columnTitles).length ? columnTitles : undefined,
     dietary: Boolean(opts.dietaryEnabled),
+    food: Boolean(opts.food),
   };
 }
 
@@ -76,6 +81,7 @@ export function inviteeFieldsFor(config: InviteeFieldConfig): InviteeFieldKey[] 
     ...(config.identity ? (["identity"] as const) : []),
     ...(config.identity2 ? (["identity2"] as const) : []),
     ...(config.company ? (["company"] as const) : []),
+    ...(config.food ? (["food"] as const) : []),
   ];
 }
 

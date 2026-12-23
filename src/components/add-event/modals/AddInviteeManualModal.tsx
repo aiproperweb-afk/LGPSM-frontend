@@ -1,5 +1,6 @@
 "use client";
 
+import { FOOD_OPTIONS, type FoodType } from "@/utils/foodType";
 import ContactPhoneInput from "@/components/common/ContactPhoneInput";
 import PopupMessage from "@/components/common/PopupMessage";
 import React, { useState, useEffect, useRef } from "react";
@@ -67,6 +68,7 @@ export default function AddInviteeManualModal({
   const [identityType, setIdentityType] = useState("");
   const [identityValue, setIdentityValue] = useState("");
   const [identity2Value, setIdentity2Value] = useState("");
+  const [food, setFood] = useState<FoodType | "">("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submitInFlight = useRef(false);
@@ -79,7 +81,7 @@ export default function AddInviteeManualModal({
     setGuests("1");
     setIdentityType("");
     setIdentityValue("");
-    setIdentity2Value("");
+    setIdentity2Value(""); setFood("");
     setError(null);
     onClose();
   };
@@ -132,6 +134,11 @@ export default function AddInviteeManualModal({
       return;
     }
 
+    if (has("food") && !food) {
+      setError("Choose the guest's food: Veg, Non-Veg or None.");
+      return;
+    }
+
     const payload: CreateInviteePayload = {
       name: trimmed,
       guestCount: Number(guests),
@@ -143,6 +150,7 @@ export default function AddInviteeManualModal({
         ? identityValue.trim() && { professionalIdentity: identityValue.trim() }
         : identityType && identityValue.trim() && { professionalIdentity: `${identityType}: ${identityValue.trim()}` }),
       ...(identity2Value.trim() && { secondaryIdentity: identity2Value.trim() }),
+      ...(has("food") && food && { foodType: food }),
       ...(sessionId && { sessionAccess: [{ sessionId: sessionOptions.find((o) => o.id === sessionId)?.listId ?? sessionId, allowed: true }] }),
     };
 
@@ -315,6 +323,19 @@ export default function AddInviteeManualModal({
                   {identity2Label || "Second Identity"} <span className="text-[#6B6B6B] font-normal text-xs ml-1">(optional)</span>
                 </label>
                 <input id="ai-identity2" type="text" value={identity2Value} maxLength={100} onChange={(e) => setIdentity2Value(e.target.value)} placeholder={`Enter ${identity2Label || "second identity"}`} className={inputClass} autoComplete="off" />
+              </div>
+            )}
+
+            {/* Food: the Rotary card prints it as a green, red or white mark */}
+            {has("food") && (
+              <div>
+                <label htmlFor="ai-food" className={labelClass}>
+                  Food<span className="text-red-500 ml-0.5">*</span>
+                </label>
+                <select id="ai-food" value={food} onChange={(e) => setFood(e.target.value as FoodType | "")} className={inputClass}>
+                  <option value="">Choose Veg, Non-Veg or None</option>
+                  {FOOD_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
               </div>
             )}
 

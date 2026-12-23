@@ -143,3 +143,12 @@ test("\"Club Name\" never replaces the Name column, and a row holding only a ser
   assert.deepEqual(parsed.rows.map((r) => r.name), ["Pia Roy", "Dev Sen"]);
   assert.deepEqual(parsed.problems, []);
 });
+
+test("a Rotary event's sheet carries each guest's food, under any heading that means it", async () => {
+  const expected = expectedColumnsFor({ food: true });
+  assert.ok(expected.some((c) => c.key === "food" && c.header === "Food"));
+  const parsed = await parseInviteeSheet(fileOf([["Name", "Email", "Mobile", "No of Guests", "Meal Preference"], ["Pia Roy", "pia@x.com", "9876543210", "1", "Non Veg"], ["Quin Das", "quin@x.com", "9876543211", "1", "pizza"]]), [], expected);
+  assert.deepEqual(parsed.rows.map((r) => r.food), ["Non Veg", "pizza"]);
+  assert.equal(parsed.problems.length, 1);
+  assert.deepEqual(parsed.missingColumns, []);
+});
